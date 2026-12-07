@@ -17,7 +17,20 @@ export const X = {
     slaTitle: 'Délai avant alerte aux techniciens (heures)', slaHelp: 'Au-delà de ce délai, une alerte non traitée déclenche une notification.', adminCode: 'Code d’accès administrateur', adminCodeHelp: 'À donner uniquement aux futurs administrateurs.',
     myTasks: 'Mes tâches ouvertes', nextTask: 'Prochaine tâche', start: 'Démarrer', finish: 'Terminer', noTasks: 'Aucune tâche assignée pour le moment.', note: 'Note de résolution', route: 'Itinéraire', tasksDone: 'Terminées',
     welcomeC: 'Bienvenue sur SignalCité Nord', quick: 'Que souhaitez-vous faire ?', noMine: 'Vous n’avez pas encore de signalement. Les vôtres apparaîtront ici avec leur suivi.', community: 'Alertes dans la région',
-    helpTitle: 'Aide et réclamations', helpSub: 'Une réclamation sur un signalement, une question ou un souci avec l’application : écrivez-nous.', claim: 'Réclamation', question: 'Question', myTickets: 'Vos messages', staffLogin: 'Espace équipe', goHome: 'Retour à l’accueil'
+    helpTitle: 'Aide et réclamations', helpSub: 'Une réclamation sur un signalement, une question ou un souci avec l’application : écrivez-nous.', claim: 'Réclamation', question: 'Question', myTickets: 'Vos messages', staffLogin: 'Espace équipe', goHome: 'Retour à l’accueil',
+    mapTitle: 'Carte territoriale multi-échelles (TTA)', mapSub: '149 communes · IVT officiel & signalements géolocalisés',
+    tierProvince: 'Vue Provinciale', tierCommune: 'Vue Communale', tierSatellite: 'Vue Satellite & Rue',
+    metricDensity: 'Densité des réclamations', metricIvt: 'Score IVT',
+    resetView: 'Réinitialiser TTA', exportCsv: 'Export IVT (.csv)',
+    twToday: "Aujourd'hui", twWeek: 'Cette semaine', twMonth: 'Ce mois-ci', twAll: "Tout l'historique",
+    receivedLbl: 'Reçus', expectedLbl: 'Attendus', ivtLbl: 'Score IVT', internetLbl: 'Accès Internet', precarityLbl: 'Précarité HCP',
+    avgIvtLbl: 'IVT moyen', totalReceivedLbl: 'Total signalements', communesLbl: 'communes',
+    ivtSilent: 'Territoire silencieux', ivtVeryLow: 'Très sous-représenté', ivtLow: 'Sous-représenté', ivtNormal: 'Visibilité normale', ivtHigh: 'Forte visibilité',
+    densNone: 'Aucun', densVeryLow: 'Très faible', densLow: 'Modérée', densMed: 'Élevée', densHigh: 'Dense', densHot: 'Très dense',
+    legendTitle: 'Légende', legendArrows: 'Incidents géolocalisés (flèches)',
+    zoomSatellite: 'Voir en satellite', zoomProvince: 'Explorer les communes', reportsVisible: 'signalements filtrés',
+    apiLive: 'API en ligne', apiLocal: 'Mode hors-ligne (fallback local)',
+    zoomHintMacro: 'Zoomez pour passer aux 149 communes (z10+) puis au satellite (z13+)'
   },
   en: {
     admin: 'Administrator', technician: 'Technician', signin: 'Sign in', signup: 'Sign up', forgot: 'Forgot password?',
@@ -37,7 +50,20 @@ export const X = {
     slaTitle: 'Time before technicians are alerted (hours)', slaHelp: 'Past this time, an unhandled alert triggers a notification.', adminCode: 'Administrator access code', adminCodeHelp: 'Share only with future administrators.',
     myTasks: 'My open tasks', nextTask: 'Next task', start: 'Start', finish: 'Finish', noTasks: 'No task assigned for now.', note: 'Resolution note', route: 'Directions', tasksDone: 'Completed',
     welcomeC: 'Welcome to SignalCité Nord', quick: 'What would you like to do?', noMine: 'You have no report yet. Yours will appear here with their tracking.', community: 'Alerts in the region',
-    helpTitle: 'Help and complaints', helpSub: 'A complaint about a report, a question or a problem with the app: write to us.', claim: 'Complaint', question: 'Question', myTickets: 'Your messages', staffLogin: 'Staff area', goHome: 'Back to home'
+    helpTitle: 'Help and complaints', helpSub: 'A complaint about a report, a question or a problem with the app: write to us.', claim: 'Complaint', question: 'Question', myTickets: 'Your messages', staffLogin: 'Staff area', goHome: 'Back to home',
+    mapTitle: 'Multi-Scale Territorial Map (TTA)', mapSub: '149 communes · Official IVT & geolocated reports',
+    tierProvince: 'Provincial View', tierCommune: 'Communal View', tierSatellite: 'Satellite & Street View',
+    metricDensity: 'Report Density', metricIvt: 'IVT Score',
+    resetView: 'Reset TTA', exportCsv: 'Export IVT (.csv)',
+    twToday: 'Today', twWeek: 'This week', twMonth: 'This month', twAll: 'All history',
+    receivedLbl: 'Received', expectedLbl: 'Expected', ivtLbl: 'IVT Score', internetLbl: 'Internet access', precarityLbl: 'HCP precarity',
+    avgIvtLbl: 'Average IVT', totalReceivedLbl: 'Total reports', communesLbl: 'communes',
+    ivtSilent: 'Silent territory', ivtVeryLow: 'Very under-reported', ivtLow: 'Under-reported', ivtNormal: 'Normal visibility', ivtHigh: 'High visibility',
+    densNone: 'None', densVeryLow: 'Very low', densLow: 'Moderate', densMed: 'High', densHigh: 'Dense', densHot: 'Hotspot',
+    legendTitle: 'Legend', legendArrows: 'Geolocated incidents (arrows)',
+    zoomSatellite: 'Open satellite view', zoomProvince: 'Explore communes', reportsVisible: 'filtered reports',
+    apiLive: 'API online', apiLocal: 'Offline mode (local fallback)',
+    zoomHintMacro: 'Zoom in for 149 communes (z10+) and satellite view (z13+)'
   },
   ar: {
     admin: 'مسؤول', technician: 'تقني', signin: 'دخول', signup: 'إنشاء حساب', forgot: 'نسيت كلمة المرور؟',
@@ -57,6 +83,19 @@ export const X = {
     slaTitle: 'المدة قبل تنبيه التقنيين (ساعات)', slaHelp: 'بعد هذه المدة يُطلق البلاغ غير المعالج تنبيهاً.', adminCode: 'رمز وصول المسؤول', adminCodeHelp: 'يُعطى فقط للمسؤولين الجدد.',
     myTasks: 'مهامي المفتوحة', nextTask: 'المهمة التالية', start: 'ابدأ', finish: 'إنهاء', noTasks: 'لا توجد مهام مسندة حالياً.', note: 'ملاحظة الحل', route: 'الاتجاهات', tasksDone: 'المنجزة',
     welcomeC: 'مرحباً بك في SignalCité Nord', quick: 'ماذا تريد أن تفعل؟', noMine: 'ليس لديك بلاغ بعد. ستظهر بلاغاتك هنا مع تتبعها.', community: 'البلاغات في الجهة',
-    helpTitle: 'مساعدة وشكايات', helpSub: 'شكاية حول بلاغ أو سؤال أو مشكل في التطبيق: راسلنا.', claim: 'شكاية', question: 'سؤال', myTickets: 'رسائلك', staffLogin: 'فضاء الفريق', goHome: 'العودة للرئيسية'
+    helpTitle: 'مساعدة وشكايات', helpSub: 'شكاية حول بلاغ أو سؤال أو مشكل في التطبيق: راسلنا.', claim: 'شكاية', question: 'سؤال', myTickets: 'رسائلك', staffLogin: 'فضاء الفريق', goHome: 'العودة للرئيسية',
+    mapTitle: 'الخريطة الترابية متعددة المستويات (TTA)', mapSub: '149 جماعة · المؤشر الرسمي IVT والبلاغات الميدانية',
+    tierProvince: 'نظرة إقليمية', tierCommune: 'نظرة الجماعات', tierSatellite: 'صور الأقمار والشارع',
+    metricDensity: 'كثافة الشكايات', metricIvt: 'مؤشر IVT',
+    resetView: 'إعادة ضبط الجهة', exportCsv: 'تصدير IVT (.csv)',
+    twToday: 'اليوم', twWeek: 'هذا الأسبوع', twMonth: 'هذا الشهر', twAll: 'كل السجل',
+    receivedLbl: 'المستلمة', expectedLbl: 'المتوقعة', ivtLbl: 'مؤشر IVT', internetLbl: 'الولوج للإنترنت', precarityLbl: 'الهشاشة HCP',
+    avgIvtLbl: 'متوسط IVT', totalReceivedLbl: 'مجموع البلاغات', communesLbl: 'جماعات',
+    ivtSilent: 'مجال صامت', ivtVeryLow: 'ضعيف التمثيل جداً', ivtLow: 'ناقص التمثيل', ivtNormal: 'وضوح عادي', ivtHigh: 'وضوح قوي',
+    densNone: 'لا يوجد', densVeryLow: 'ضعيفة جداً', densLow: 'متوسطة', densMed: 'مرتفعة', densHigh: 'كثيفة', densHot: 'كثيفة جداً',
+    legendTitle: 'المفتاح', legendArrows: 'البلاغات الميدانية (أسهم)',
+    zoomSatellite: 'عرض القمر الصناعي', zoomProvince: 'استكشاف الجماعات', reportsVisible: 'بلاغات مصفّاة',
+    apiLive: 'API متصل', apiLocal: 'وضع محلي (احتياطي)',
+    zoomHintMacro: 'قرّب للانتقال إلى 149 جماعة (z10+) ثم القمر الصناعي (z13+)'
   }
 }

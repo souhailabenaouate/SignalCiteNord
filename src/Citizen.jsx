@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { MessageCircle, LocateFixed, Send, CheckCircle2, Home, PlusCircle, ListChecks, Map, LifeBuoy, ArrowRight } from 'lucide-react'
 import { useApp } from './store'
 import { AppShell, AlertMap, ACard, Steps } from './shared'
+import TerritoryMap from './TerritoryMap'
 
 const TYPES = ['waste', 'road', 'light', 'water', 'coast']
 const WA = 'https://wa.me/212600000000?text=Bonjour%20SignalCit%C3%A9%20Nord' // replace with the real WhatsApp number
@@ -88,8 +89,8 @@ export function CitizenMine() {
 }
 
 export function CitizenMap() {
-  const { t, alerts } = useApp()
-  return <><h1>{t('map')}</h1><AlertMap list={alerts.filter(a => a.status !== 'resolved')} h={560} /></>
+  const { t } = useApp()
+  return <><h1>{t('map')}</h1><TerritoryMap h={540} /></>
 }
 
 export function CitizenHelp() {
