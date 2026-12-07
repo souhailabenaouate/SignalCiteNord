@@ -59,25 +59,25 @@ function getZoomBlend(zoom) {
 function createArrowIcon(urgency, status) {
   const isResolved = status === 'resolved'
   const fill = isResolved ? URGENCY_COLORS.resolved : URGENCY_COLORS[urgency] || URGENCY_COLORS.medium
-  const stroke = urgency === 'high' || urgency === 'critical' ? '#000741' : '#ffffff'
+  const stroke = '#ffffff'
   const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="36" viewBox="0 0 32 36" class="tmap-arrow-svg">
+    <svg xmlns="http://www.w3.org/2000/svg" width="34" height="38" viewBox="0 0 34 38" class="tmap-arrow-svg">
       <defs>
-        <filter id="ashadow" x="-30%" y="-20%" width="160%" height="160%">
-          <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000741" flood-opacity="0.55"/>
+        <filter id="ashadow" x="-35%" y="-25%" width="170%" height="170%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.4" flood-color="#000000" flood-opacity="0.72"/>
         </filter>
       </defs>
-      <path d="M16 34.5 L4.5 16.5 L11.5 16.5 L11.5 3 L20.5 3 L20.5 16.5 L27.5 16.5 Z"
-            fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round" filter="url(#ashadow)"/>
-      <circle cx="16" cy="11" r="2.6" fill="${stroke}" opacity="0.9"/>
+      <path d="M17 36 L4.5 17.5 L12 17.5 L12 3 L22 3 L22 17.5 L29.5 17.5 Z"
+            fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round" filter="url(#ashadow)"/>
+      <circle cx="17" cy="11.5" r="2.6" fill="#ffffff" opacity="0.95"/>
     </svg>
   `
   return L.divIcon({
     html: svg,
     className: 'tmap-arrow-icon',
-    iconSize: [32, 36],
-    iconAnchor: [16, 35],
-    popupAnchor: [0, -32],
+    iconSize: [34, 38],
+    iconAnchor: [17, 36],
+    popupAnchor: [0, -34],
   })
 }
 
@@ -85,6 +85,15 @@ function createProvinceLabelIcon(name) {
   return L.divIcon({
     html: `<span class="tmap-prov-label">${escapeHtml(name)}</span>`,
     className: 'tmap-prov-label-wrap',
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  })
+}
+
+function createCommuneLabelIcon(name) {
+  return L.divIcon({
+    html: `<span class="tmap-commune-label">${escapeHtml(name)}</span>`,
+    className: 'tmap-commune-label-wrap',
     iconSize: [0, 0],
     iconAnchor: [0, 0],
   })
@@ -110,6 +119,18 @@ function formatDateTime(ts, lang) {
 function MapEventsAndControl({ onZoomChange, flyCommand }) {
   const map = useMap()
 
+  useEffect(() => {
+    map.invalidateSize()
+    const timer = setTimeout(() => map.invalidateSize(), 350)
+    const el = map.getContainer()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => map.invalidateSize()) : null
+    if (ro && el) ro.observe(el)
+    return () => {
+      clearTimeout(timer)
+      ro?.disconnect()
+    }
+  }, [map])
+
   useMapEvents({
     zoom: e => {
       onZoomChange(e.target.getZoom())
@@ -128,7 +149,12 @@ function MapEventsAndControl({ onZoomChange, flyCommand }) {
     } else if (flyCommand.type === 'zoomOut') {
       map.zoomOut()
     } else if (flyCommand.type === 'bounds' && flyCommand.bounds) {
-      map.flyToBounds(flyCommand.bounds, { padding: [24, 24], maxZoom: flyCommand.maxZoom || 11, duration: 0.65 })
+      const fitZoom = map.getBoundsZoom(flyCommand.bounds, false, L.point(60, 60))
+      if (fitZoom >= 10) {
+        map.fitBounds(flyCommand.bounds, { padding: [30, 30], animate: true, duration: 0.6 })
+      } else {
+        map.flyTo(flyCommand.bounds.getCenter(), 10.2, { animate: true, duration: 0.6 })
+      }
     } else if (flyCommand.type === 'point' && flyCommand.center) {
       map.flyTo(flyCommand.center, flyCommand.zoom || 14, { duration: 0.7 })
     }
@@ -157,6 +183,7 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
   const [timeIndex, setTimeIndex] = useState(3) // 0: today, 1: week, 2: month, 3: all
   const [hoveredProvince, setHoveredProvince] = useState(null)
   const [hoveredCommune, setHoveredCommune] = useState(null)
+  const [selectedProvince, setSelectedProvince] = useState(null)
   const [selectedCommune, setSelectedCommune] = useState(null)
   const [flyCommand, setFlyCommand] = useState(null)
 
@@ -214,7 +241,23 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
     )
   }, [territory, filteredReports, activeWindow.key, apiOnline, allReports.length])
 
-  // Ref for dynamic tooltips & click handlers inside stable GeoJSON
+  const zoomToProvince = useCallback(
+    codeProvince => {
+      if (!territory) return
+      const provFeatures = territory.features.filter(
+        f => (f.properties.code_province || f.properties.province) === codeProvince
+      )
+      if (!provFeatures.length) return
+      let bounds = getBoundsFromBBox(provFeatures[0]._bbox)
+      for (let i = 1; i < provFeatures.length; i++) {
+        bounds = bounds.extend(getBoundsFromBBox(provFeatures[i]._bbox))
+      }
+      setFlyCommand({ type: 'bounds', bounds, ts: Date.now() })
+    },
+    [territory]
+  )
+
+  // Ref for dynamic click handlers inside stable GeoJSON
   const liveRef = useRef({})
   liveRef.current = {
     zoomTier,
@@ -223,6 +266,7 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
     lang,
     t,
     territory,
+    zoomToProvince,
   }
 
   const geoJsonCollection = useMemo(() => {
@@ -232,13 +276,30 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
 
   const provinceLabels = useMemo(() => {
     if (!territory?.provinceOutlines) return []
-    return territory.provinceOutlines.features.map(f => ({
-      code: f.properties.code_province,
-      name: f.properties.province,
-      center: f.properties.center,
-      icon: createProvinceLabelIcon(f.properties.province),
-    }))
-  }, [territory])
+    return territory.provinceOutlines.features.map(f => {
+      const label =
+        lang === 'ar' && f.properties.province_ar ? f.properties.province_ar : f.properties.province
+      return {
+        code: f.properties.code_province,
+        name: label,
+        center: f.properties.center,
+        icon: createProvinceLabelIcon(label),
+      }
+    })
+  }, [territory, lang])
+
+  const communeLabels = useMemo(() => {
+    if (!territory?.features) return []
+    return territory.features.map(f => {
+      const p = f.properties
+      const label = lang === 'ar' && p.name_ar ? p.name_ar : p.name_fr
+      return {
+        code: p.normCode,
+        center: f._center,
+        icon: createCommuneLabelIcon(label),
+      }
+    })
+  }, [territory, lang])
 
   const polygonStyle = useCallback(
     feature => {
@@ -297,13 +358,14 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
     feature => {
       const cp = feature.properties.code_province
       const isHovered = hoveredProvince === cp
+      const isSelected = selectedProvince === cp
       if (zoomTier === 'satellite') {
         return { color: '#EEDD55', weight: 1.4, opacity: 0.35, fill: false }
       }
       if (zoomTier === 'province') {
         return {
-          color: isHovered ? '#EEDD55' : '#1e3a8a',
-          weight: isHovered ? 3.4 : 2.8,
+          color: isSelected ? '#E9AD17' : isHovered ? '#EEDD55' : '#1e3a8a',
+          weight: isSelected || isHovered ? 3.4 : 2.8,
           opacity: 0.95,
           fill: false,
         }
@@ -316,7 +378,7 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
         fill: false,
       }
     },
-    [hoveredProvince, zoomTier, zoom]
+    [hoveredProvince, selectedProvince, zoomTier, zoom]
   )
 
   // Apply smooth style & satellite opacity updates without remounting GeoJSON or TileLayer
@@ -332,56 +394,11 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
     provGeoRef.current?.setStyle(provinceOutlineStyle)
   }, [provinceOutlineStyle])
 
-  const buildTooltipHtml = feature => {
-    const { zoomTier: tier, spatialStats: stats, lang: l, t: tr } = liveRef.current
-    if (!stats || tier === 'satellite') return ''
-    const p = feature.properties
-
-    if (tier === 'province') {
-      const cp = p.code_province || p.province
-      const ps = stats.provinceStats.get(cp)
-      if (!ps) return escapeHtml(p.province)
-      return `
-        <div class="tmap-tip">
-          <div class="tmap-tip-title">${escapeHtml(ps.province)}</div>
-          <div class="tmap-tip-row"><span>${escapeHtml(tr('totalReceivedLbl'))}</span><b>${ps.totalReceived.toLocaleString()}</b></div>
-          <div class="tmap-tip-row"><span>${escapeHtml(tr('avgIvtLbl'))}</span><b>${ps.avgIvt.toFixed(3)}</b></div>
-          <div class="tmap-tip-sub">${ps.communeCount} ${escapeHtml(tr('communesLbl'))}</div>
-        </div>
-      `
-    }
-
-    const cs = stats.communeStats.get(p.normCode)
-    if (!cs) return escapeHtml(p.name_fr)
-    const title = l === 'ar' && cs.name_ar ? `${cs.name_ar} · ${cs.name_fr}` : cs.name_fr
-    return `
-      <div class="tmap-tip">
-        <div class="tmap-tip-title">${escapeHtml(title)}</div>
-        <div class="tmap-tip-sub">${escapeHtml(cs.province)}</div>
-        <div class="tmap-tip-row"><span>${escapeHtml(tr('receivedLbl'))}</span><b>${cs.received}</b></div>
-        <div class="tmap-tip-row"><span>${escapeHtml(tr('expectedLbl'))}</span><b>${cs.expected}</b></div>
-        <div class="tmap-tip-row"><span>${escapeHtml(tr('ivtLbl'))}</span><b>${cs.ivt.toFixed(3)}</b></div>
-        <div class="tmap-tip-row"><span>${escapeHtml(tr('internetLbl'))}</span><b>${cs.internet_access}%</b></div>
-        <div class="tmap-tip-row"><span>${escapeHtml(tr('precarityLbl'))}</span><b>${cs.precarity}%</b></div>
-      </div>
-    `
-  }
-
   const onEachFeature = (feature, layer) => {
-    layer.bindTooltip(() => buildTooltipHtml(feature), {
-      sticky: true,
-      direction: 'top',
-      opacity: 0.98,
-      className: 'tmap-leaflet-tooltip',
-    })
-
     layer.on({
       mouseover: () => {
         const { zoomTier: tier } = liveRef.current
-        if (tier === 'satellite') {
-          layer.closeTooltip()
-          return
-        }
+        if (tier === 'satellite') return
         const p = feature.properties
         if (tier === 'province') {
           setHoveredProvince(p.code_province || p.province)
@@ -394,30 +411,31 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
         setHoveredCommune(null)
       },
       click: () => {
-        const { zoomTier: tier, spatialStats: stats, territory: terr } = liveRef.current
+        const { zoomTier: tier, spatialStats: stats, zoomToProvince: zoomProv } = liveRef.current
         if (tier === 'satellite') return
         const p = feature.properties
-        if (tier === 'province' && terr) {
+        if (tier === 'province') {
           const cp = p.code_province || p.province
-          const provFeatures = terr.features.filter(
-            f => (f.properties.code_province || f.properties.province) === cp
-          )
-          if (provFeatures.length) {
-            let bounds = getBoundsFromBBox(provFeatures[0]._bbox)
-            for (let i = 1; i < provFeatures.length; i++) {
-              bounds = bounds.extend(getBoundsFromBBox(provFeatures[i]._bbox))
-            }
-            setFlyCommand({ type: 'bounds', bounds, maxZoom: 11, ts: Date.now() })
-          }
+          setSelectedProvince(cp)
+          setSelectedCommune(null)
+          zoomProv(cp)
         } else if (stats) {
           const cs = stats.communeStats.get(p.normCode)
-          if (cs) setSelectedCommune({ ...cs, bbox: feature._bbox })
+          if (cs) {
+            setSelectedCommune({ ...cs, bbox: feature._bbox })
+            setSelectedProvince(null)
+          }
         }
       },
     })
   }
 
-  // Keep selectedCommune synced when temporal slider changes
+  // Keep selected province/commune synced when temporal slider changes
+  const activeProvinceDetail = useMemo(() => {
+    if (!selectedProvince || !spatialStats) return null
+    return spatialStats.provinceStats.get(selectedProvince) || null
+  }, [selectedProvince, spatialStats])
+
   const activeCommuneDetail = useMemo(() => {
     if (!selectedCommune || !spatialStats) return null
     const fresh = spatialStats.communeStats.get(selectedCommune.code)
@@ -434,6 +452,7 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
   }, [zoomTier, filteredReports])
 
   const resetView = () => {
+    setSelectedProvince(null)
     setSelectedCommune(null)
     setFlyCommand({ type: 'reset', ts: Date.now() })
   }
@@ -528,6 +547,12 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
               <Marker key={pl.code} position={pl.center} icon={pl.icon} interactive={false} />
             ))}
 
+          {/* Non-interactive commune name labels in communal view (10 <= zoom < 13) */}
+          {zoomTier === 'commune' &&
+            communeLabels.map(cl => (
+              <Marker key={cl.code} position={cl.center} icon={cl.icon} interactive={false} />
+            ))}
+
           {/* Directional GPS arrow markers in satellite street view (zoom >= 13) */}
           {zoomTier === 'satellite' &&
             arrowMarkers.map(r => (
@@ -608,6 +633,57 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
           </button>
         </div>
 
+        {/* Selected Province Detail Card (persists after auto-zoom into commune view until closed or commune clicked) */}
+        {zoomTier !== 'satellite' && activeProvinceDetail && !activeCommuneDetail && (
+          <div className="tmap-detail-card card">
+            <div className="tmap-detail-head">
+              <div>
+                <h3>
+                  {lang === 'ar' && activeProvinceDetail.province_ar
+                    ? activeProvinceDetail.province_ar
+                    : activeProvinceDetail.province}
+                </h3>
+                <small>
+                  {activeProvinceDetail.code_province} · {activeProvinceDetail.communeCount} {t('communesLbl')}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="icon-btn tmap-close-btn"
+                aria-label="Close"
+                onClick={() => setSelectedProvince(null)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div className="tmap-detail-grid">
+              <div>
+                <span>{t('totalReceivedLbl')}</span>
+                <b>{activeProvinceDetail.totalReceived.toLocaleString()}</b>
+              </div>
+              <div>
+                <span>{t('expectedLbl')}</span>
+                <b>{Math.round(activeProvinceDetail.totalExpected).toLocaleString()}</b>
+              </div>
+              <div>
+                <span>{t('avgIvtLbl')}</span>
+                <b>{activeProvinceDetail.avgIvt.toFixed(3)}</b>
+              </div>
+              <div>
+                <span>{t('metricDensity')}</span>
+                <b>{activeProvinceDetail.density.toFixed(2)} /km²</b>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn sm y wide"
+              onClick={() => zoomToProvince(activeProvinceDetail.code_province)}
+            >
+              <ZoomIn size={14} /> {t('zoomProvince')}
+            </button>
+          </div>
+        )}
+
         {/* Selected Commune Detail Card (Palier 2 click) */}
         {zoomTier === 'commune' && activeCommuneDetail && (
           <div className="tmap-detail-card card">
@@ -619,7 +695,10 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
                     : activeCommuneDetail.name_fr}
                 </h3>
                 <small>
-                  {activeCommuneDetail.province} · {activeCommuneDetail.code}
+                  {lang === 'ar' && activeCommuneDetail.province_ar
+                    ? activeCommuneDetail.province_ar
+                    : activeCommuneDetail.province}{' '}
+                  · {activeCommuneDetail.code}
                 </small>
               </div>
               <button

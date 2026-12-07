@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Sun, Moon, Flame, AlertTriangle, Clock, Info, Camera, MapPin, Mic, Bell, BellRing, LogOut, Timer, User, Check, Home } from 'lucide-react'
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
+import { MapContainer, TileLayer, GeoJSON, CircleMarker, Popup, useMap } from 'react-leaflet'
 import { useApp, age, isOverdue, fmt } from './store'
+import { TTA_CENTER, TTA_INITIAL_ZOOM, IVT_SCALE, getScaleColor, loadTerritoryData } from './territoryData'
 
 export const LANGS = [['fr', 'FR'], ['en', 'EN'], ['ar', 'عربي']]
 
@@ -81,13 +82,76 @@ export function Chat() {
 }
 
 const COL = { critical: '#E9AD17', high: '#EEDD55', medium: '#095BAF', low: '#062A78' }
+
+function MapAutoResize() {
+  const map = useMap()
+  useEffect(() => {
+    map.invalidateSize()
+    const timer = setTimeout(() => map.invalidateSize(), 350)
+    const el = map.getContainer()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => map.invalidateSize()) : null
+    if (ro && el) ro.observe(el)
+    return () => {
+      clearTimeout(timer)
+      ro?.disconnect()
+    }
+  }, [map])
+  return null
+}
+
 export function AlertMap({ list, h = 420 }) {
-  const { theme, t } = useApp()
+  const { t } = useApp()
+  const [territory, setTerritory] = useState(null)
+
+  useEffect(() => {
+    let alive = true
+    loadTerritoryData()
+      .then(data => {
+        if (alive) setTerritory(data)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const communeCollection = useMemo(
+    () => (territory ? { type: 'FeatureCollection', features: territory.features } : null),
+    [territory]
+  )
+
   return (
-    <MapContainer center={[35.55, -5.45]} zoom={9} style={{ height: h }} className="map">
-      <TileLayer key={theme} attribution="© OpenStreetMap © CARTO" url={`https://{s}.basemaps.cartocdn.com/${theme === 'dark' ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`} />
+    <MapContainer center={TTA_CENTER} zoom={TTA_INITIAL_ZOOM} style={{ height: h }} className="map" scrollWheelZoom={false}>
+      <MapAutoResize />
+      <TileLayer
+        attribution="© OpenStreetMap contributors"
+        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        className="tmap-osm-tiles"
+      />
+      {communeCollection && (
+        <GeoJSON
+          key="alertmap-communes"
+          data={communeCollection}
+          interactive={false}
+          style={feature => ({
+            fillColor: getScaleColor(feature.properties?.ivtData?.ivt ?? 0.5, IVT_SCALE),
+            fillOpacity: 0.52,
+            color: '#1e3a8a',
+            weight: 0.4,
+            opacity: 0.25,
+          })}
+        />
+      )}
+      {territory?.provinceOutlines && (
+        <GeoJSON
+          key="alertmap-provinces"
+          data={territory.provinceOutlines}
+          interactive={false}
+          style={{ color: '#1e3a8a', weight: 2, opacity: 0.85, fill: false }}
+        />
+      )}
       {list.map(a => (
-        <CircleMarker key={a.id} center={[a.lat, a.lon]} radius={a.urgency === 'critical' ? 12 : 8} pathOptions={{ color: '#000741', weight: 1.5, fillColor: COL[a.urgency], fillOpacity: 0.9 }}>
+        <CircleMarker key={a.id} center={[a.lat, a.lon]} radius={a.urgency === 'critical' ? 9 : 7} pathOptions={{ color: '#000741', weight: 1.5, fillColor: COL[a.urgency], fillOpacity: 0.92 }}>
           <Popup><b>{a.id}</b><br />{t(a.type)} · {a.commune}<br />{t(a.urgency)}</Popup>
         </CircleMarker>
       ))}

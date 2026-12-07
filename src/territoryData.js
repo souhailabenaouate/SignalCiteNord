@@ -17,6 +17,17 @@ export const PROVINCES_MAP = {
   'MA-01-051': 'Al Hoceïma',
 }
 
+export const PROVINCES_AR = {
+  'MA-01-511': 'طنجة-أصيلة',
+  'MA-01-573': 'المضيق-الفنيدق',
+  'MA-01-571': 'تطوان',
+  'MA-01-151': 'شفشاون',
+  'MA-01-405': 'وزان',
+  'MA-01-227': 'الفحص-أنجرة',
+  'MA-01-331': 'العرائش',
+  'MA-01-051': 'الحسيمة',
+}
+
 export const TIME_WINDOWS = [
   { key: 'today', labelKey: 'twToday', maxAgeMs: DAY_MS, baselineFactor: 0.035 },
   { key: 'week', labelKey: 'twWeek', maxAgeMs: 7 * DAY_MS, baselineFactor: 0.12 },
@@ -42,11 +53,11 @@ export const DENSITY_SCALE = [
 ]
 
 export const URGENCY_COLORS = {
-  critical: '#E9AD17',
-  high: '#EEDD55',
-  medium: '#095BAF',
-  low: '#062A78',
-  resolved: '#10b981',
+  critical: '#dc2626', // rouge critique
+  high: '#ea580c',     // orange vif
+  medium: '#f59e0b',   // orange moyen
+  low: '#2563eb',      // bleu faible
+  resolved: '#10b981', // vert résolu
 }
 
 /**
@@ -83,7 +94,12 @@ function buildProvinceOutlines(features) {
   for (const f of features) {
     const cp = f.properties.code_province || f.properties.province
     if (!byProv.has(cp)) {
-      byProv.set(cp, { code_province: cp, province: f.properties.province, list: [] })
+      byProv.set(cp, {
+        code_province: cp,
+        province: f.properties.province,
+        province_ar: f.properties.province_ar,
+        list: [],
+      })
     }
     byProv.get(cp).list.push(f)
   }
@@ -91,7 +107,7 @@ function buildProvinceOutlines(features) {
   const fmt = ([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`
   const outlineFeatures = []
 
-  for (const { code_province, province, list } of byProv.values()) {
+  for (const { code_province, province, province_ar, list } of byProv.values()) {
     const edgeCounts = new Map()
     const directed = []
 
@@ -156,6 +172,7 @@ function buildProvinceOutlines(features) {
       properties: {
         code_province,
         province,
+        province_ar,
         center: [(minLat + maxLat) / 2, (minLon + maxLon) / 2],
       },
       geometry: {
@@ -184,6 +201,48 @@ function computeBBox(polygons) {
     }
   }
   return [minLon, minLat, maxLon, maxLat]
+}
+
+function computePolygonCenter(polygons, bbox) {
+  let bestRing = null
+  let bestArea = 0
+  for (const poly of polygons) {
+    const ring = poly[0]
+    if (!ring || ring.length < 3) continue
+    let area = 0
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]
+    }
+    const absArea = Math.abs(area) * 0.5
+    if (absArea > bestArea) {
+      bestArea = absArea
+      bestRing = ring
+    }
+  }
+  if (bestRing && bestArea > 0) {
+    let cx = 0
+    let cy = 0
+    let signed = 0
+    for (let i = 0, j = bestRing.length - 1; i < bestRing.length; j = i++) {
+      const x0 = bestRing[j][0]
+      const y0 = bestRing[j][1]
+      const x1 = bestRing[i][0]
+      const y1 = bestRing[i][1]
+      const cross = x0 * y1 - x1 * y0
+      signed += cross
+      cx += (x0 + x1) * cross
+      cy += (y0 + y1) * cross
+    }
+    const factor = 3 * signed
+    if (Math.abs(factor) > 1e-12) {
+      const lon = cx / factor
+      const lat = cy / factor
+      if (lon >= bbox[0] && lon <= bbox[2] && lat >= bbox[1] && lat <= bbox[3]) {
+        return [lat, lon]
+      }
+    }
+  }
+  return [(bbox[1] + bbox[3]) / 2, (bbox[0] + bbox[2]) / 2]
 }
 
 function pointInRing(lon, lat, ring) {
@@ -262,14 +321,18 @@ export function loadTerritoryData() {
             precarity: 0,
           }
           const polygons = extractPolygonRings(f.geometry)
+          const bbox = computeBBox(polygons)
+          const center = computePolygonCenter(polygons, bbox)
           return {
             ...f,
             _polygons: polygons,
-            _bbox: computeBBox(polygons),
+            _bbox: bbox,
+            _center: center,
             properties: {
               ...p,
               normCode,
               province: p.province || PROVINCES_MAP[p.code_province] || p.code_province || 'Inconnue',
+              province_ar: p.province_ar || PROVINCES_AR[p.code_province] || p.province || '',
               ivtData: ivtRow,
             },
           }
@@ -303,15 +366,52 @@ const mkFallback = (id, type, urgency, commune, communeCode, lat, lon, hoursAgo,
 })
 
 const REGIONAL_FALLBACK_EXTRA = [
-  mkFallback('SCN-0131', 'water', 'critical', 'Al Hoceïma', 'MA-01-051-0101', 35.244, -3.932, 8, 'whatsapp', 'new', 'Rupture conduite eau potable quartier Sidi Abid'),
-  mkFallback('SCN-0132', 'road', 'high', 'Larache', 'MA-01-331-0103', 35.178, -6.142, 16, 'app', 'assigned', 'Affaissement chaussée avenue Mohammed V'),
-  mkFallback('SCN-0133', 'light', 'medium', 'Ksar Sghir', 'MA-01-227-0505', 35.844, -5.562, 54, 'whatsapp', 'progress', 'Panne éclairage public route côtière'),
-  mkFallback('SCN-0134', 'waste', 'high', 'Martil', 'MA-01-573-0103', 35.619, -5.276, 82, 'whatsapp', 'assigned', 'Accumulation déchets verts corniche'),
-  mkFallback('SCN-0135', 'coast', 'critical', 'Imzouren', 'MA-01-051-0105', 35.146, -3.854, 190, 'app', 'new', 'Ravinement pluvial menaçant la voie principale'),
-  mkFallback('SCN-0136', 'road', 'medium', 'Ksar El Kebir', 'MA-01-331-0101', 35.004, -5.905, 310, 'whatsapp', 'progress', 'Nids-de-poule répétés près du souk central'),
-  mkFallback('SCN-0137', 'water', 'low', 'Anjra', 'MA-01-227-0305', 35.684, -5.535, 480, 'app', 'resolved', 'Regard d’assainissement obstrué'),
-  mkFallback('SCN-0138', 'light', 'high', 'Tétouan', 'MA-01-571-0111', 35.576, -5.362, 920, 'whatsapp', 'resolved', 'Câble électrique endommagé suite aux vents'),
-  mkFallback('SCN-0139', 'waste', 'medium', 'Chefchaouen', 'MA-01-151-0101', 35.171, -5.264, 1250, 'app', 'resolved', 'Point de collecte saturé Bab El Ain'),
+  // Grappe 1 : Tanger Médina / Centre (7 incidents proches pour zoom satellite >= 13)
+  mkFallback('SCN-0101', 'road', 'critical', 'Tanger Médina', 'MA-01-511-0107', 35.7852, -5.8136, 2, 'whatsapp', 'new', 'Affaissement pavés Rue de la Kasbah'),
+  mkFallback('SCN-0102', 'water', 'critical', 'Tanger Médina', 'MA-01-511-0107', 35.7834, -5.8118, 5, 'whatsapp', 'assigned', 'Fuite conduite principale Petit Socco'),
+  mkFallback('SCN-0103', 'waste', 'medium', 'Tanger Médina', 'MA-01-511-0107', 35.7819, -5.8142, 11, 'app', 'progress', 'Bennes saturées près du Grand Socco'),
+  mkFallback('SCN-0104', 'light', 'high', 'Tanger Médina', 'MA-01-511-0107', 35.7868, -5.8104, 38, 'whatsapp', 'new', 'Ruelle sans éclairage public Dar Baroud'),
+  mkFallback('SCN-0105', 'road', 'low', 'Tanger Médina', 'MA-01-511-0107', 35.7805, -5.8086, 95, 'app', 'assigned', 'Bordure de trottoir descellée Boulevard Pasteur'),
+  mkFallback('SCN-0106', 'coast', 'medium', 'Tanger Médina', 'MA-01-511-0107', 35.7881, -5.8072, 340, 'whatsapp', 'progress', 'Évacuation pluviale bouchée corniche du port'),
+  mkFallback('SCN-0107', 'water', 'low', 'Tanger Médina', 'MA-01-511-0107', 35.7841, -5.8165, 980, 'app', 'resolved', 'Regard endommagé réparé Rue d’Italie'),
+
+  // Grappe 2 : Gueznaia (6 incidents proches)
+  mkFallback('SCN-0108', 'road', 'critical', 'Gueznaia', 'MA-01-511-0109', 35.6768, -5.9012, 3, 'whatsapp', 'new', 'Nid-de-poule profond carrefour Zone Franche'),
+  mkFallback('SCN-0109', 'water', 'high', 'Gueznaia', 'MA-01-511-0109', 35.6795, -5.8975, 10, 'whatsapp', 'assigned', 'Débordement réseau assainissement secteur B'),
+  mkFallback('SCN-0110', 'light', 'medium', 'Gueznaia', 'MA-01-511-0109', 35.6736, -5.9044, 52, 'app', 'new', 'Cinq candélabres hors service avenue Moulay Rachid'),
+  mkFallback('SCN-0111', 'waste', 'critical', 'Gueznaia', 'MA-01-511-0109', 35.6814, -5.8938, 120, 'whatsapp', 'progress', 'Dépôt sauvage encombrant voie d’accès'),
+  mkFallback('SCN-0112', 'road', 'medium', 'Gueznaia', 'MA-01-511-0109', 35.6751, -5.8952, 410, 'app', 'assigned', 'Signalisation horizontale effacée rond-point'),
+  mkFallback('SCN-0113', 'water', 'low', 'Gueznaia', 'MA-01-511-0109', 35.6782, -5.9061, 1100, 'whatsapp', 'resolved', 'Vanne fuite réparée lotissement Al Irfane'),
+
+  // Grappe 3 : Tétouan Centre (6 incidents proches)
+  mkFallback('SCN-0114', 'water', 'critical', 'Tétouan', 'MA-01-571-0111', 35.5718, -5.3674, 4, 'whatsapp', 'new', 'Rupture canalisation place Al Feddan'),
+  mkFallback('SCN-0115', 'light', 'medium', 'Tétouan', 'MA-01-571-0111', 35.5742, -5.3642, 15, 'app', 'assigned', 'Panne éclairage avenue Mohammed V'),
+  mkFallback('SCN-0116', 'waste', 'high', 'Tétouan', 'MA-01-571-0111', 35.5701, -5.3618, 64, 'whatsapp', 'progress', 'Conteneurs renversés quartier Ensanche'),
+  mkFallback('SCN-0117', 'road', 'low', 'Tétouan', 'MA-01-571-0111', 35.5758, -5.3705, 210, 'app', 'new', 'Dalle descellée près de Bab Okla'),
+  mkFallback('SCN-0118', 'road', 'medium', 'Tétouan', 'MA-01-571-0111', 35.5689, -5.3691, 480, 'whatsapp', 'assigned', 'Chaussée dégradée quartier Touabel'),
+  mkFallback('SCN-0119', 'light', 'low', 'Tétouan', 'MA-01-571-0111', 35.5764, -5.3615, 940, 'app', 'resolved', 'Câble électrique sécurisé suite aux vents'),
+
+  // Grappe 4 : Larache (5 incidents proches)
+  mkFallback('SCN-0120', 'road', 'critical', 'Larache', 'MA-01-331-0103', 35.1912, -6.1538, 6, 'app', 'new', 'Effondrement bordure rue près du port'),
+  mkFallback('SCN-0121', 'water', 'high', 'Larache', 'MA-01-331-0103', 35.1885, -6.1489, 17, 'whatsapp', 'assigned', 'Infiltration eau potable Place de la Libération'),
+  mkFallback('SCN-0122', 'waste', 'medium', 'Larache', 'MA-01-331-0103', 35.1849, -6.1452, 74, 'whatsapp', 'progress', 'Collecte retardée quartier Hay Al Wafaa'),
+  mkFallback('SCN-0123', 'light', 'low', 'Larache', 'MA-01-331-0103', 35.1816, -6.1415, 290, 'app', 'new', 'Lampadaire clignotant avenue Hassan II'),
+  mkFallback('SCN-0124', 'coast', 'medium', 'Larache', 'MA-01-331-0103', 35.1941, -6.1502, 1050, 'whatsapp', 'resolved', 'Nettoyage accès plage Ras Rmel terminé'),
+
+  // Grappe 5 : Al Hoceïma (5 incidents proches)
+  mkFallback('SCN-0125', 'water', 'critical', 'Al Hoceïma', 'MA-01-051-0101', 35.2478, -3.9324, 7, 'whatsapp', 'new', 'Rupture conduite quartier Sidi Abid'),
+  mkFallback('SCN-0126', 'coast', 'high', 'Al Hoceïma', 'MA-01-051-0101', 35.2452, -3.9278, 19, 'app', 'assigned', 'Érosion escalier accès Cala Bonita'),
+  mkFallback('SCN-0127', 'road', 'medium', 'Al Hoceïma', 'MA-01-051-0101', 35.2495, -3.9355, 88, 'whatsapp', 'progress', 'Fissure chaussée secteur Barrio Obrero'),
+  mkFallback('SCN-0128', 'light', 'low', 'Al Hoceïma', 'MA-01-051-0101', 35.2431, -3.9368, 360, 'app', 'new', 'Projecteur en panne Place Mohammed VI'),
+  mkFallback('SCN-0129', 'waste', 'medium', 'Al Hoceïma', 'MA-01-051-0101', 35.2414, -3.9301, 860, 'whatsapp', 'resolved', 'Point de tri remis en état secteur Mirador'),
+
+  // Répartition complémentaire sur les autres provinces TTA
+  mkFallback('SCN-0130', 'light', 'medium', 'Ksar Sghir', 'MA-01-227-0505', 35.844, -5.562, 54, 'whatsapp', 'progress', 'Panne éclairage public route côtière'),
+  mkFallback('SCN-0131', 'waste', 'high', 'Martil', 'MA-01-573-0103', 35.619, -5.276, 82, 'whatsapp', 'assigned', 'Accumulation déchets verts corniche'),
+  mkFallback('SCN-0132', 'coast', 'critical', 'Imzouren', 'MA-01-051-0105', 35.146, -3.854, 190, 'app', 'new', 'Ravinement pluvial menaçant la voie principale'),
+  mkFallback('SCN-0133', 'road', 'medium', 'Ksar El Kebir', 'MA-01-331-0101', 35.004, -5.905, 310, 'whatsapp', 'progress', 'Nids-de-poule répétés près du souk central'),
+  mkFallback('SCN-0134', 'water', 'low', 'Anjra', 'MA-01-227-0305', 35.684, -5.535, 480, 'app', 'resolved', 'Regard d’assainissement obstrué'),
+  mkFallback('SCN-0135', 'waste', 'medium', 'Chefchaouen', 'MA-01-151-0101', 35.171, -5.264, 1250, 'app', 'resolved', 'Point de collecte saturé Bab El Ain'),
 ]
 
 /**
@@ -348,7 +448,7 @@ export function normalizeReport(r, idx = 0) {
  * Fetch GET /reports from backend, falling back cleanly to local store alerts + regional seed.
  */
 export async function fetchReportsWithFallback(storeAlerts = []) {
-  const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+  const baseUrl = (import.meta.env?.VITE_API_URL || '').replace(/\/$/, '')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 2500)
 
@@ -459,6 +559,7 @@ export function computeSpatialStats(features, filteredReports, windowKey, apiOnl
       name_fr: p.name_fr,
       name_ar: p.name_ar,
       province: p.province,
+      province_ar: p.province_ar,
       code_province: p.code_province,
       received,
       expected,
@@ -475,6 +576,7 @@ export function computeSpatialStats(features, filteredReports, windowKey, apiOnl
       provinceAgg.set(cp, {
         code_province: cp,
         province: p.province,
+        province_ar: p.province_ar,
         totalReceived: 0,
         totalExpected: 0,
         sumIvt: 0,

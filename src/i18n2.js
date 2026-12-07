@@ -28,7 +28,7 @@ export const X = {
     ivtSilent: 'Territoire silencieux', ivtVeryLow: 'Très sous-représenté', ivtLow: 'Sous-représenté', ivtNormal: 'Visibilité normale', ivtHigh: 'Forte visibilité',
     densNone: 'Aucun', densVeryLow: 'Très faible', densLow: 'Modérée', densMed: 'Élevée', densHigh: 'Dense', densHot: 'Très dense',
     legendTitle: 'Légende', legendArrows: 'Incidents géolocalisés (flèches)',
-    zoomSatellite: 'Voir en satellite', reportsVisible: 'signalements filtrés',
+    zoomSatellite: 'Voir en satellite', zoomProvince: 'Explorer les communes', reportsVisible: 'signalements filtrés',
     apiLive: 'API en ligne', apiLocal: 'Mode hors-ligne (fallback local)',
     zoomHintMacro: 'Zoomez pour passer aux 149 communes (z10+) puis au satellite (z13+)'
   },
@@ -61,7 +61,7 @@ export const X = {
     ivtSilent: 'Silent territory', ivtVeryLow: 'Very under-reported', ivtLow: 'Under-reported', ivtNormal: 'Normal visibility', ivtHigh: 'High visibility',
     densNone: 'None', densVeryLow: 'Very low', densLow: 'Moderate', densMed: 'High', densHigh: 'Dense', densHot: 'Hotspot',
     legendTitle: 'Legend', legendArrows: 'Geolocated incidents (arrows)',
-    zoomSatellite: 'Open satellite view', reportsVisible: 'filtered reports',
+    zoomSatellite: 'Open satellite view', zoomProvince: 'Explore communes', reportsVisible: 'filtered reports',
     apiLive: 'API online', apiLocal: 'Offline mode (local fallback)',
     zoomHintMacro: 'Zoom in for 149 communes (z10+) and satellite view (z13+)'
   },
@@ -94,7 +94,7 @@ export const X = {
     ivtSilent: 'مجال صامت', ivtVeryLow: 'ضعيف التمثيل جداً', ivtLow: 'ناقص التمثيل', ivtNormal: 'وضوح عادي', ivtHigh: 'وضوح قوي',
     densNone: 'لا يوجد', densVeryLow: 'ضعيفة جداً', densLow: 'متوسطة', densMed: 'مرتفعة', densHigh: 'كثيفة', densHot: 'كثيفة جداً',
     legendTitle: 'المفتاح', legendArrows: 'البلاغات الميدانية (أسهم)',
-    zoomSatellite: 'عرض القمر الصناعي', reportsVisible: 'بلاغات مصفّاة',
+    zoomSatellite: 'عرض القمر الصناعي', zoomProvince: 'استكشاف الجماعات', reportsVisible: 'بلاغات مصفّاة',
     apiLive: 'API متصل', apiLocal: 'وضع محلي (احتياطي)',
     zoomHintMacro: 'قرّب للانتقال إلى 149 جماعة (z10+) ثم القمر الصناعي (z13+)'
   }
