@@ -1,3 +1,4 @@
+import ChatWidget from "./ChatWidget";
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
@@ -6,14 +7,19 @@ import { useApp, age, isOverdue, sortAlerts, fmt, SLA, ADMIN_CODE } from './stor
 import { AppShell, Urgency, AlertMap, Chat, ACard } from './shared'
 
 export function AdminShell() {
-  const { alerts, users } = useApp()
+  const { alerts, users, lang } = useApp()
   const urgent = alerts.filter(a => a.status !== 'resolved' && (a.urgency === 'critical' || a.urgency === 'high')).length
   const pend = users.filter(u => u.role === 'technician' && !u.ok).length
-  return <AppShell cls="admin" home="/admin" bell="all" groups={[
-    ['grpMain', [['/admin', LayoutDashboard, 'dash', 0, true], ['/admin/alerts', Siren, 'alerts', urgent], ['/admin/map', Map, 'map']]],
-    ['grpAdmin', [['/admin/team', Users, 'team', pend], ['/admin/analytics', BarChart3, 'analytics'], ['/admin/settings', Settings, 'settings']]],
-    ['grpChan', [['/admin/whatsapp', MessageCircle, 'whatsapp']]]
-  ]} />
+  return (
+    <>
+      <AppShell cls="admin" home="/admin" bell="all" groups={[
+        ['grpMain', [['/admin', LayoutDashboard, 'dash', 0, true], ['/admin/alerts', Siren, 'alerts', urgent], ['/admin/map', Map, 'map']]],
+        ['grpAdmin', [['/admin/team', Users, 'team', pend], ['/admin/analytics', BarChart3, 'analytics'], ['/admin/settings', Settings, 'settings']]],
+        ['grpChan', [['/admin/whatsapp', MessageCircle, 'whatsapp']]]
+      ]} />
+      <ChatWidget apiUrl={import.meta.env.VITE_API_URL} role="admin" lang={lang} />
+    </>
+  )
 }
 
 function AssignSelect({ a }) {

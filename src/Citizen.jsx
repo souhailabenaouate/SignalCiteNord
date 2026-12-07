@@ -1,3 +1,4 @@
+import ChatWidget from "./ChatWidget";
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -9,11 +10,16 @@ const TYPES = ['waste', 'road', 'light', 'water', 'coast']
 const WA = 'https://wa.me/212600000000?text=Bonjour%20SignalCit%C3%A9%20Nord' // replace with the real WhatsApp number
 
 export function CitizenShell() {
-  const { mine } = useApp()
-  return <AppShell cls="citizen" home="/app" groups={[
-    ['grpCit', [['/app', Home, 'cHome', 0, true], ['/app/report', PlusCircle, 'reportTitle'], ['/app/mine', ListChecks, 'cMine', mine.length], ['/app/map', Map, 'map']]],
-    ['grpSupport', [['/app/help', LifeBuoy, 'cHelp']]]
-  ]} />
+  const { mine, lang } = useApp()
+  return (
+    <>
+      <AppShell cls="citizen" home="/app" groups={[
+        ['grpCit', [['/app', Home, 'cHome', 0, true], ['/app/report', PlusCircle, 'reportTitle'], ['/app/mine', ListChecks, 'cMine', mine.length], ['/app/map', Map, 'map']]],
+        ['grpSupport', [['/app/help', LifeBuoy, 'cHelp']]]
+      ]} />
+      <ChatWidget apiUrl={import.meta.env.VITE_API_URL} role="citizen" lang={lang} />
+    </>
+  )
 }
 
 const useMine = () => { const { alerts, mine } = useApp(); return alerts.filter(a => mine.includes(a.id)).reverse() }

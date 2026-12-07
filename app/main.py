@@ -1,33 +1,24 @@
-import hashlib
-import hmac
-import os
-from collections import Counter
 from datetime import datetime
 from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .db import Ivt, Report, get_db, init_db
-from .geo import assign_commune, recluster
+from . import services as svc
+from .chat import ChatIn, handle_chat
+from .db import Report, get_db, init_db
 
 TYPES = Literal["dechets", "voirie", "eclairage", "eau", "littoral"]
 
-app = FastAPI(title="SignalCité Nord API", version="1.0")
+app = FastAPI(title="SignalCité Nord API", version="1.1")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 @app.on_event("startup")
 def _startup():
     init_db()
-
-
-def anonymize(phone: str) -> str:
-    """Hachage salé (HMAC-SHA256). Le numéro lui-même n'est jamais stocké."""
-    salt = os.getenv("ANON_SALT", "dev-salt-a-changer").encode()
-    return hmac.new(salt, phone.strip().encode(), hashlib.sha256).hexdigest()[:16]
 
 
 class ReportIn(BaseModel):
@@ -54,7 +45,15 @@ class ReportOut(BaseModel):
     media_url: Optional[str]
     cluster_id: Optional[str]
     timestamp: datetime
+    status: Optional[str] = None
+    tracking_code: Optional[str] = None
+    assigned_to: Optional[str] = None
     model_config = {"from_attributes": True}
+
+
+class StatusIn(BaseModel):
+    status: Optional[Literal["ouvert", "en_cours", "resolu"]] = None
+    assigned_to: Optional[str] = None
 
 
 @app.get("/health")
@@ -64,18 +63,9 @@ def health():
 
 @app.post("/reports", response_model=ReportOut, status_code=201)
 def create_report(body: ReportIn, db: Session = Depends(get_db)):
-    ident = body.id_anon or (anonymize(body.phone) if body.phone else "anonyme")
-    r = Report(
-        id_anon=ident, type=body.type, urgency=body.urgency, lat=body.lat, lon=body.lon,
-        commune=assign_commune(body.lat, body.lon), text=body.text, media_url=body.media_url,
-    )
-    if body.timestamp:
-        r.timestamp = body.timestamp
-    db.add(r)
-    db.commit()
-    recluster(db, body.type)
-    db.refresh(r)
-    return r
+    ident = body.id_anon or (svc.anonymize(body.phone) if body.phone else "anonyme")
+    return svc.make_report(db, type=body.type, urgency=body.urgency, lat=body.lat, lon=body.lon,
+                           text=body.text, media_url=body.media_url, id_anon=ident, timestamp=body.timestamp)
 
 
 @app.get("/reports", response_model=list[ReportOut])
@@ -83,6 +73,7 @@ def list_reports(
     type: Optional[TYPES] = None,
     urgency_min: int = Query(1, ge=1, le=5),
     commune: Optional[str] = None,
+    status: Optional[Literal["ouvert", "en_cours", "resolu"]] = None,
     limit: int = Query(1000, ge=1, le=10000),
     db: Session = Depends(get_db),
 ):
@@ -91,13 +82,32 @@ def list_reports(
         q = q.filter(Report.type == type)
     if commune:
         q = q.filter(Report.commune == commune)
+    if status:
+        q = q.filter(Report.status == status)
     return q.order_by(Report.timestamp.desc()).limit(limit).all()
+
+
+@app.get("/reports/{code}", response_model=ReportOut)
+def get_report(code: str, db: Session = Depends(get_db)):
+    r = svc.get_by_code(db, code)
+    if not r:
+        raise HTTPException(404, "Signalement introuvable")
+    return r
+
+
+@app.patch("/reports/{code}", response_model=ReportOut)
+def update_report(code: str, body: StatusIn, db: Session = Depends(get_db)):
+    r = svc.set_status(db, code, body.status, body.assigned_to)
+    if not r:
+        raise HTTPException(404, "Signalement introuvable")
+    return r
 
 
 @app.get("/priorities")
 def priorities(limit: int = Query(50, ge=1, le=500), db: Session = Depends(get_db)):
-    """File de priorités : un doublon groupé = une seule ligne, classée par urgence puis nombre de signalements."""
-    rows = db.query(Report).all()
+    """File de priorités (signalements non résolus) : un doublon groupé = une ligne, classée par urgence puis nombre de signalements."""
+    from collections import Counter
+    rows = db.query(Report).filter(Report.status != "resolu").all()
     sizes = Counter(r.cluster_id for r in rows if r.cluster_id)
     best = {}
     for r in rows:
@@ -105,11 +115,11 @@ def priorities(limit: int = Query(50, ge=1, le=500), db: Session = Depends(get_d
         if key not in best or r.urgency > best[key].urgency:
             best[key] = r
     out = []
-    for key, r in best.items():
+    for r in best.values():
         n = sizes.get(r.cluster_id, 1) if r.cluster_id else 1
         out.append({
-            "id": r.id, "type": r.type, "urgency": r.urgency, "lat": r.lat, "lon": r.lon,
-            "commune": r.commune, "text": r.text, "media_url": r.media_url,
+            "id": r.id, "tracking_code": r.tracking_code, "status": r.status, "type": r.type, "urgency": r.urgency,
+            "lat": r.lat, "lon": r.lon, "commune": r.commune, "text": r.text, "media_url": r.media_url,
             "cluster_id": r.cluster_id, "n_reports": n, "timestamp": r.timestamp,
         })
     out.sort(key=lambda d: (d["urgency"], d["n_reports"], d["timestamp"]), reverse=True)
@@ -120,15 +130,23 @@ def priorities(limit: int = Query(50, ge=1, le=500), db: Session = Depends(get_d
 
 
 @app.get("/ivt")
-def get_ivt(db: Session = Depends(get_db)):
-    """IVT par commune. `received` est recompté en direct depuis reports ; expected/internet/précarité viennent du Membre 3."""
-    counts = Counter(c for (c,) in db.query(Report.commune).all() if c)
-    out = []
-    for row in db.query(Ivt).all():
-        received = counts.get(row.commune_code, 0)
-        out.append({
-            "commune_code": row.commune_code, "expected": row.expected, "received": received,
-            "ivt": round(received / row.expected, 3) if row.expected else None,
-            "internet_access": row.internet_access, "precarity": row.precarity,
-        })
-    return sorted(out, key=lambda d: (d["ivt"] is None, d["ivt"]))
+def get_ivt(source: Literal["live", "table"] = "live", db: Session = Depends(get_db)):
+    """source=live : `received` recompté depuis reports. source=table : valeurs officielles du Membre 3."""
+    return svc.compute_ivt(db, source)
+
+
+@app.get("/stats")
+def stats(db: Session = Depends(get_db)):
+    return {"silent": svc.silent_communes(db), "overdue_critical": svc.overdue_critical(db), "week": svc.week_summary(db)}
+
+
+@app.get("/tasks/next")
+def tasks_next(technician: Optional[str] = None, lat: Optional[float] = None, lon: Optional[float] = None,
+               db: Session = Depends(get_db)):
+    return svc.next_task(db, technician, lat, lon)
+
+
+@app.post("/chat")
+def chat(body: ChatIn, db: Session = Depends(get_db)):
+    """Assistant SignalCité. role = citizen | technician | admin."""
+    return handle_chat(db, body)

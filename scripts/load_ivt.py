@@ -22,7 +22,7 @@ def main(path):
     for _, r in df.iterrows():
         db.merge(Ivt(
             commune_code=str(r["commune_code"]), expected=float(r["expected"]),
-            received=0, ivt=_f(r.get("ivt")),
+            received=int(r.get("received", 0) or 0), ivt=_f(r.get("ivt")),
             internet_access=_f(r.get("internet_access")), precarity=_f(r.get("precarity")),
         ))
     db.commit()

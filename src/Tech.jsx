@@ -1,3 +1,4 @@
+import ChatWidget from "./ChatWidget";
 import { useState } from 'react'
 import { LayoutDashboard, ListChecks, Map, Play, CheckCircle2, Navigation, Timer, BellRing } from 'lucide-react'
 import { useApp, age, isOverdue, sortAlerts, fmt } from './store'
@@ -6,8 +7,13 @@ import { AppShell, ACard, AlertMap, Steps } from './shared'
 const mineOpen = (alerts, user) => sortAlerts(alerts.filter(a => a.assignee === user.name && a.status !== 'resolved'))
 
 export function TechShell() {
-  const { alerts, user } = useApp()
-  return <AppShell cls="tech" home="/tech" bell="mine" groups={[['grpWork', [['/tech', LayoutDashboard, 'tDash', 0, true], ['/tech/tasks', ListChecks, 'tasks', mineOpen(alerts, user).length], ['/tech/map', Map, 'map']]]]} />
+  const { alerts, user, lang } = useApp()
+  return (
+    <>
+      <AppShell cls="tech" home="/tech" bell="mine" groups={[['grpWork', [['/tech', LayoutDashboard, 'tDash', 0, true], ['/tech/tasks', ListChecks, 'tasks', mineOpen(alerts, user).length], ['/tech/map', Map, 'map']]]]} />
+      <ChatWidget apiUrl={import.meta.env.VITE_API_URL} role="technician" technicianId={user?.name} lang={lang} />
+    </>
+  )
 }
 
 function Task({ a }) {
