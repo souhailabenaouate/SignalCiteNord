@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { MapContainer, TileLayer, GeoJSON, Marker, Popup, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, GeoJSON, Marker, Popup, Pane, useMap, useMapEvents } from 'react-leaflet'
 import {
   RotateCcw,
   Layers,
@@ -345,13 +345,13 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
       return {
         fillColor,
         fillOpacity: boostOpacity,
-        color: isSelected ? '#E9AD17' : isHovered ? '#EEDD55' : theme === 'dark' ? '#60a5fa' : '#1e3a8a',
-        weight: isSelected ? 2.4 : isHovered ? 2.0 : 1.4,
-        opacity: zoom >= 12 ? 0.65 : 0.85,
+        color: isSelected ? '#E9AD17' : isHovered ? '#EEDD55' : theme === 'dark' ? '#60a5fa' : '#334155',
+        weight: isSelected ? 2.4 : isHovered ? 2.0 : 1.1,
+        opacity: isSelected || isHovered ? 0.95 : 0.65,
         dashArray: null,
       }
     },
-    [spatialStats, zoomTier, metricMode, hoveredProvince, hoveredCommune, selectedCommune, polyFillOpacity, theme, zoom]
+    [spatialStats, zoomTier, metricMode, hoveredProvince, hoveredCommune, selectedCommune, polyFillOpacity, theme]
   )
 
   const provinceOutlineStyle = useCallback(
@@ -360,25 +360,30 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
       const isHovered = hoveredProvince === cp
       const isSelected = selectedProvince === cp
       if (zoomTier === 'satellite') {
-        return { color: '#EEDD55', weight: 1.4, opacity: 0.35, fill: false }
+        return {
+          color: '#fbbf24',
+          weight: 2,
+          opacity: 0.65,
+          fill: false,
+        }
       }
       if (zoomTier === 'province') {
         return {
-          color: isSelected ? '#E9AD17' : isHovered ? '#EEDD55' : '#1e3a8a',
-          weight: isSelected || isHovered ? 3.4 : 2.8,
+          color: isSelected ? '#f59e0b' : isHovered ? '#EEDD55' : theme === 'dark' ? '#fbbf24' : '#1e3a8a',
+          weight: isSelected || isHovered ? 3.2 : 2.5,
           opacity: 0.95,
           fill: false,
         }
       }
-      // Subtle province outline in commune view
+      // Communal view (10 <= zoom < 13): bold outer provincial boundaries above thin commune lines
       return {
-        color: '#1e3a8a',
-        weight: 2.0,
-        opacity: zoom >= 12 ? 0.35 : 0.65,
+        color: isSelected ? '#f59e0b' : theme === 'dark' ? '#fbbf24' : '#0f172a',
+        weight: isSelected ? 3.8 : 3.2,
+        opacity: 0.95,
         fill: false,
       }
     },
-    [hoveredProvince, selectedProvince, zoomTier, zoom]
+    [hoveredProvince, selectedProvince, zoomTier, theme]
   )
 
   // Apply smooth style & satellite opacity updates without remounting GeoJSON or TileLayer
@@ -530,15 +535,17 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
             />
           )}
 
-          {/* Distinct outer administrative boundaries for all 8 provinces */}
+          {/* Distinct outer administrative boundaries permanently layered above communes (non-interactive) */}
           {territory?.provinceOutlines && (
-            <GeoJSON
-              ref={provGeoRef}
-              key="tta-province-outlines-stable"
-              data={territory.provinceOutlines}
-              style={provinceOutlineStyle}
-              interactive={false}
-            />
+            <Pane name="province-borders-pane" style={{ zIndex: 450, pointerEvents: 'none' }}>
+              <GeoJSON
+                ref={provGeoRef}
+                key="tta-province-outlines-stable"
+                data={territory.provinceOutlines}
+                style={provinceOutlineStyle}
+                interactive={false}
+              />
+            </Pane>
           )}
 
           {/* Non-interactive province name labels in macro provincial view */}
