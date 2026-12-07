@@ -67,9 +67,105 @@ function extractPolygonRings(geometry) {
   if (geometry.type === 'Polygon') return [geometry.coordinates]
   if (geometry.type === 'MultiPolygon') return geometry.coordinates
   if (geometry.type === 'GeometryCollection') {
-    return geometry.geometries.flatMap(extractPolygonRings)
+    return geometry.geometries
+      .filter(g => g.type === 'Polygon' || g.type === 'MultiPolygon')
+      .flatMap(extractPolygonRings)
   }
   return []
+}
+
+/**
+ * Compute distinct outer administrative borders (MultiLineString) for each province
+ * by cancelling shared internal edges between neighboring communes.
+ */
+function buildProvinceOutlines(features) {
+  const byProv = new Map()
+  for (const f of features) {
+    const cp = f.properties.code_province || f.properties.province
+    if (!byProv.has(cp)) {
+      byProv.set(cp, { code_province: cp, province: f.properties.province, list: [] })
+    }
+    byProv.get(cp).list.push(f)
+  }
+
+  const fmt = ([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`
+  const outlineFeatures = []
+
+  for (const { code_province, province, list } of byProv.values()) {
+    const edgeCounts = new Map()
+    const directed = []
+
+    for (const f of list) {
+      for (const poly of f._polygons) {
+        for (const ring of poly) {
+          for (let i = 0; i < ring.length - 1; i++) {
+            const p1 = ring[i]
+            const p2 = ring[i + 1]
+            const k1 = fmt(p1)
+            const k2 = fmt(p2)
+            if (k1 === k2) continue
+            const undir = k1 < k2 ? `${k1}|${k2}` : `${k2}|${k1}`
+            edgeCounts.set(undir, (edgeCounts.get(undir) || 0) + 1)
+            directed.push({ p1, p2, k1, k2, undir })
+          }
+        }
+      }
+    }
+
+    const adj = new Map()
+    for (const e of directed) {
+      if (edgeCounts.get(e.undir) !== 1) continue
+      if (!adj.has(e.k1)) adj.set(e.k1, [])
+      adj.get(e.k1).push({ p1: e.p1, p2: e.p2, k2: e.k2 })
+    }
+
+    const lines = []
+    let minLon = Infinity
+    let minLat = Infinity
+    let maxLon = -Infinity
+    let maxLat = -Infinity
+
+    while (adj.size > 0) {
+      const startKey = adj.keys().next().value
+      const firstList = adj.get(startKey)
+      const firstEdge = firstList.pop()
+      if (firstList.length === 0) adj.delete(startKey)
+
+      const line = [firstEdge.p1, firstEdge.p2]
+      let currKey = firstEdge.k2
+
+      while (adj.has(currKey)) {
+        const nextList = adj.get(currKey)
+        const nextEdge = nextList.pop()
+        if (nextList.length === 0) adj.delete(currKey)
+        line.push(nextEdge.p2)
+        currKey = nextEdge.k2
+      }
+
+      for (const [lon, lat] of line) {
+        if (lon < minLon) minLon = lon
+        if (lon > maxLon) maxLon = lon
+        if (lat < minLat) minLat = lat
+        if (lat > maxLat) maxLat = lat
+      }
+      lines.push(line)
+    }
+
+    outlineFeatures.push({
+      type: 'Feature',
+      properties: {
+        code_province,
+        province,
+        center: [(minLat + maxLat) / 2, (minLon + maxLon) / 2],
+      },
+      geometry: {
+        type: 'MultiLineString',
+        coordinates: lines,
+      },
+    })
+  }
+
+  return { type: 'FeatureCollection', features: outlineFeatures }
 }
 
 function computeBBox(polygons) {
@@ -179,7 +275,8 @@ export function loadTerritoryData() {
           }
         })
 
-      return { features, ivtMap }
+      const provinceOutlines = buildProvinceOutlines(features)
+      return { features, ivtMap, provinceOutlines }
     })
     .catch(err => {
       cachedTerritoryPromise = null

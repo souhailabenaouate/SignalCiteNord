@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { MapContainer, TileLayer, GeoJSON, Marker, Popup, useMap, useMapEvents } from 'react-leaflet'
 import {
@@ -36,6 +36,26 @@ const escapeHtml = s =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
 
+function getZoomBlend(zoom) {
+  if (zoom <= 11.5) return { satOpacity: 0, polyFillOpacity: 0.62 }
+  if (zoom === 12) return { satOpacity: 0.35, polyFillOpacity: 0.3 }
+  if (zoom < 12.5) {
+    const t = (zoom - 11.5) / 1.0
+    return {
+      satOpacity: Number((t * 0.7).toFixed(2)),
+      polyFillOpacity: Number((0.62 - t * 0.42).toFixed(2)),
+    }
+  }
+  if (zoom < 13) {
+    const t = (zoom - 12.5) / 0.5
+    return {
+      satOpacity: Number((0.7 + t * 0.3).toFixed(2)),
+      polyFillOpacity: Number((0.2 * (1 - t)).toFixed(2)),
+    }
+  }
+  return { satOpacity: 1.0, polyFillOpacity: 0 }
+}
+
 function createArrowIcon(urgency, status) {
   const isResolved = status === 'resolved'
   const fill = isResolved ? URGENCY_COLORS.resolved : URGENCY_COLORS[urgency] || URGENCY_COLORS.medium
@@ -61,6 +81,15 @@ function createArrowIcon(urgency, status) {
   })
 }
 
+function createProvinceLabelIcon(name) {
+  return L.divIcon({
+    html: `<span class="tmap-prov-label">${escapeHtml(name)}</span>`,
+    className: 'tmap-prov-label-wrap',
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  })
+}
+
 function getBoundsFromBBox(bbox) {
   const [minLon, minLat, maxLon, maxLat] = bbox
   return L.latLngBounds([minLat, minLon], [maxLat, maxLon])
@@ -82,6 +111,9 @@ function MapEventsAndControl({ onZoomChange, flyCommand }) {
   const map = useMap()
 
   useMapEvents({
+    zoom: e => {
+      onZoomChange(e.target.getZoom())
+    },
     zoomend: e => {
       onZoomChange(e.target.getZoom())
     },
@@ -107,10 +139,10 @@ function MapEventsAndControl({ onZoomChange, flyCommand }) {
 
 /**
  * Multi-scale interactive territorial map for Tanger-Tétouan-Al Hoceïma:
- * - zoom < 10: Provincial aggregation
+ * - zoom < 10: Provincial aggregation with crisp outer provincial borders
  * - 10 <= zoom < 13: 149 communes choropleth (Density or IVT score)
- * - zoom >= 13: Pure Esri World Imagery satellite + directional GPS arrow markers
- * Includes integrated bottom temporal slider (Aujourd'hui / Cette semaine / Ce mois-ci / Tout l'historique).
+ * - zoom 11.5 -> 13+: Smooth opacity cross-fade from OSM basemap to Esri World Imagery + GPS arrow markers
+ * Includes an animated bottom temporal cursor.
  */
 export default function TerritoryMap({ h = 560, customReports = null, showHeader = true }) {
   const { theme, lang, alerts, t } = useApp()
@@ -128,10 +160,15 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
   const [selectedCommune, setSelectedCommune] = useState(null)
   const [flyCommand, setFlyCommand] = useState(null)
 
+  const satTileRef = useRef(null)
+  const communeGeoRef = useRef(null)
+  const provGeoRef = useRef(null)
+
   const zoomTier = zoom < 10 ? 'province' : zoom < 13 ? 'commune' : 'satellite'
+  const { satOpacity, polyFillOpacity } = useMemo(() => getZoomBlend(zoom), [zoom])
   const activeWindow = TIME_WINDOWS[timeIndex] || TIME_WINDOWS[3]
 
-  // Load 149 communes GeoJSON + IVT official table
+  // Load 149 communes GeoJSON + IVT official table + computed provincial outlines
   useEffect(() => {
     let alive = true
     loadTerritoryData()
@@ -146,7 +183,7 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
     }
   }, [])
 
-  // Fetch GET /reports with clean local fallback (also reacts to store alerts updates)
+  // Fetch GET /reports with clean local fallback
   useEffect(() => {
     if (customReports) return
     let alive = true
@@ -177,7 +214,7 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
     )
   }, [territory, filteredReports, activeWindow.key, apiOnline, allReports.length])
 
-  // Ref for dynamic tooltips & click handlers inside Leaflet GeoJSON without remounting 149 layers
+  // Ref for dynamic tooltips & click handlers inside stable GeoJSON
   const liveRef = useRef({})
   liveRef.current = {
     zoomTier,
@@ -193,45 +230,111 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
     return { type: 'FeatureCollection', features: territory.features }
   }, [territory])
 
-  const polygonStyle = feature => {
-    const { properties: p } = feature
-    if (!spatialStats) {
-      return { fillColor: '#095BAF', fillOpacity: 0.4, color: '#d6dbe8', weight: 1 }
-    }
+  const provinceLabels = useMemo(() => {
+    if (!territory?.provinceOutlines) return []
+    return territory.provinceOutlines.features.map(f => ({
+      code: f.properties.code_province,
+      name: f.properties.province,
+      center: f.properties.center,
+      icon: createProvinceLabelIcon(f.properties.province),
+    }))
+  }, [territory])
 
-    if (zoomTier === 'province') {
-      const cp = p.code_province || p.province
-      const pStat = spatialStats.provinceStats.get(cp)
-      const val = pStat ? (metricMode === 'ivt' ? pStat.avgIvt : pStat.density) : 0
+  const polygonStyle = useCallback(
+    feature => {
+      const { properties: p } = feature
+      if (!spatialStats) {
+        return { fillColor: '#095BAF', fillOpacity: 0.4, color: '#d6dbe8', weight: 0.8 }
+      }
+
+      if (zoomTier === 'satellite') {
+        return {
+          fillColor: 'transparent',
+          fillOpacity: 0,
+          color: '#EEDD55',
+          weight: 0.7,
+          opacity: 0.35,
+          dashArray: '4 6',
+        }
+      }
+
+      if (zoomTier === 'province') {
+        const cp = p.code_province || p.province
+        const pStat = spatialStats.provinceStats.get(cp)
+        const val = pStat ? (metricMode === 'ivt' ? pStat.avgIvt : pStat.density) : 0
+        const fillColor = getScaleColor(val, metricMode === 'ivt' ? IVT_SCALE : DENSITY_SCALE)
+        const isHovered = hoveredProvince === cp
+        return {
+          fillColor,
+          fillOpacity: isHovered ? Math.min(0.85, polyFillOpacity + 0.18) : polyFillOpacity,
+          color: '#1e3a8a',
+          weight: 0.4,
+          opacity: 0.25,
+          dashArray: null,
+        }
+      }
+
+      // zoomTier === 'commune' (10 <= zoom < 13, including zoom 12 cross-fade)
+      const cStat = spatialStats.communeStats.get(p.normCode)
+      const val = cStat ? (metricMode === 'ivt' ? cStat.ivt : cStat.density) : 0
       const fillColor = getScaleColor(val, metricMode === 'ivt' ? IVT_SCALE : DENSITY_SCALE)
-      const isHovered = hoveredProvince === cp
+      const isSelected = selectedCommune?.code === p.normCode
+      const isHovered = hoveredCommune === p.normCode
+      const boostOpacity = isSelected ? Math.min(0.9, polyFillOpacity + 0.22) : isHovered ? Math.min(0.85, polyFillOpacity + 0.16) : polyFillOpacity
       return {
         fillColor,
-        fillOpacity: isHovered ? 0.92 : 0.76,
-        color: isHovered ? '#EEDD55' : fillColor,
-        weight: isHovered ? 2 : 0.8,
-        opacity: isHovered ? 1 : 0.85,
+        fillOpacity: boostOpacity,
+        color: isSelected ? '#E9AD17' : isHovered ? '#EEDD55' : theme === 'dark' ? '#60a5fa' : '#1e3a8a',
+        weight: isSelected ? 2.4 : isHovered ? 2.0 : 1.4,
+        opacity: zoom >= 12 ? 0.65 : 0.85,
+        dashArray: null,
       }
-    }
+    },
+    [spatialStats, zoomTier, metricMode, hoveredProvince, hoveredCommune, selectedCommune, polyFillOpacity, theme, zoom]
+  )
 
-    // zoomTier === 'commune'
-    const cStat = spatialStats.communeStats.get(p.normCode)
-    const val = cStat ? (metricMode === 'ivt' ? cStat.ivt : cStat.density) : 0
-    const fillColor = getScaleColor(val, metricMode === 'ivt' ? IVT_SCALE : DENSITY_SCALE)
-    const isSelected = selectedCommune?.code === p.normCode
-    const isHovered = hoveredCommune === p.normCode
-    return {
-      fillColor,
-      fillOpacity: isSelected ? 0.94 : isHovered ? 0.88 : 0.76,
-      color: isSelected ? '#E9AD17' : isHovered ? '#EEDD55' : theme === 'dark' ? '#1b2a70' : '#ffffff',
-      weight: isSelected ? 2.6 : isHovered ? 2 : 0.9,
-      opacity: 1,
-    }
-  }
+  const provinceOutlineStyle = useCallback(
+    feature => {
+      const cp = feature.properties.code_province
+      const isHovered = hoveredProvince === cp
+      if (zoomTier === 'satellite') {
+        return { color: '#EEDD55', weight: 1.4, opacity: 0.35, fill: false }
+      }
+      if (zoomTier === 'province') {
+        return {
+          color: isHovered ? '#EEDD55' : '#1e3a8a',
+          weight: isHovered ? 3.4 : 2.8,
+          opacity: 0.95,
+          fill: false,
+        }
+      }
+      // Subtle province outline in commune view
+      return {
+        color: '#1e3a8a',
+        weight: 2.0,
+        opacity: zoom >= 12 ? 0.35 : 0.65,
+        fill: false,
+      }
+    },
+    [hoveredProvince, zoomTier, zoom]
+  )
+
+  // Apply smooth style & satellite opacity updates without remounting GeoJSON or TileLayer
+  useEffect(() => {
+    satTileRef.current?.setOpacity(satOpacity)
+  }, [satOpacity])
+
+  useEffect(() => {
+    communeGeoRef.current?.setStyle(polygonStyle)
+  }, [polygonStyle])
+
+  useEffect(() => {
+    provGeoRef.current?.setStyle(provinceOutlineStyle)
+  }, [provinceOutlineStyle])
 
   const buildTooltipHtml = feature => {
     const { zoomTier: tier, spatialStats: stats, lang: l, t: tr } = liveRef.current
-    if (!stats) return ''
+    if (!stats || tier === 'satellite') return ''
     const p = feature.properties
 
     if (tier === 'province') {
@@ -275,6 +378,10 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
     layer.on({
       mouseover: () => {
         const { zoomTier: tier } = liveRef.current
+        if (tier === 'satellite') {
+          layer.closeTooltip()
+          return
+        }
         const p = feature.properties
         if (tier === 'province') {
           setHoveredProvince(p.code_province || p.province)
@@ -288,10 +395,13 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
       },
       click: () => {
         const { zoomTier: tier, spatialStats: stats, territory: terr } = liveRef.current
+        if (tier === 'satellite') return
         const p = feature.properties
         if (tier === 'province' && terr) {
           const cp = p.code_province || p.province
-          const provFeatures = terr.features.filter(f => (f.properties.code_province || f.properties.province) === cp)
+          const provFeatures = terr.features.filter(
+            f => (f.properties.code_province || f.properties.province) === cp
+          )
           if (provFeatures.length) {
             let bounds = getBoundsFromBBox(provFeatures[0]._bbox)
             for (let i = 1; i < provFeatures.length; i++) {
@@ -356,7 +466,7 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
         </div>
       )}
 
-      <div className="tmap-viewport" style={{ height: h }}>
+      <div className={'tmap-viewport' + (zoomTier === 'satellite' ? ' is-satellite' : '')} style={{ height: h }}>
         {loadError && <div className="tmap-status err">{loadError}</div>}
 
         <MapContainer
@@ -370,39 +480,58 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
         >
           <MapEventsAndControl onZoomChange={setZoom} flyCommand={flyCommand} />
 
-          {zoomTier === 'satellite' ? (
-            <TileLayer
-              key="esri-satellite"
-              attribution="Tiles © Esri — Esri, Maxar, Earthstar Geographics"
-              url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-              maxZoom={19}
-            />
-          ) : (
-            <TileLayer
-              key={`carto-${theme}`}
-              attribution="© OpenStreetMap © CARTO"
-              url={`https://{s}.basemaps.cartocdn.com/${theme === 'dark' ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`}
-            />
-          )}
+          {/* Standard OpenStreetMap basemap (no API key, no watermark) */}
+          <TileLayer
+            attribution="© OpenStreetMap contributors"
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            className="tmap-osm-tiles"
+            zIndex={1}
+          />
 
-          {/* Choropleth polygons only in macro views (zoom < 13); zero colored fill in satellite view */}
-          {zoomTier !== 'satellite' && geoJsonCollection && spatialStats && (
+          {/* Permanently mounted Esri World Imagery layer with smooth CSS opacity cross-fade */}
+          <TileLayer
+            ref={satTileRef}
+            attribution="Tiles © Esri — Esri, Maxar, Earthstar Geographics"
+            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+            opacity={satOpacity}
+            keepBuffer={4}
+            maxZoom={19}
+            className="tmap-sat-tiles"
+            zIndex={2}
+          />
+
+          {/* Stable GeoJSON layer for 149 communes (smooth CSS color transitions via setStyle) */}
+          {geoJsonCollection && spatialStats && (
             <GeoJSON
-              key="tta-communes-macro"
+              ref={communeGeoRef}
+              key="tta-communes-stable"
               data={geoJsonCollection}
               style={polygonStyle}
               onEachFeature={onEachFeature}
             />
           )}
 
+          {/* Distinct outer administrative boundaries for all 8 provinces */}
+          {territory?.provinceOutlines && (
+            <GeoJSON
+              ref={provGeoRef}
+              key="tta-province-outlines-stable"
+              data={territory.provinceOutlines}
+              style={provinceOutlineStyle}
+              interactive={false}
+            />
+          )}
+
+          {/* Non-interactive province name labels in macro provincial view */}
+          {zoomTier === 'province' &&
+            provinceLabels.map(pl => (
+              <Marker key={pl.code} position={pl.center} icon={pl.icon} interactive={false} />
+            ))}
+
           {/* Directional GPS arrow markers in satellite street view (zoom >= 13) */}
           {zoomTier === 'satellite' &&
             arrowMarkers.map(r => (
-              <Marker
-                key={r.id}
-                position={[r.lat, r.lon]}
-                icon={createArrowIcon(r.urgency, r.status)}
-              >
+              <Marker key={r.id} position={[r.lat, r.lon]} icon={createArrowIcon(r.urgency, r.status)}>
                 <Popup className="tmap-popup">
                   <div className="tmap-pop-body">
                     <div className="tmap-pop-head">
@@ -428,7 +557,7 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
           <div className="tmap-tier-pill">
             {zoomTier === 'satellite' ? <Satellite size={15} /> : <Layers size={15} />}
             <b>{tierLabel}</b>
-            <span className="tmap-zoom-tag">z{Math.round(zoom)}</span>
+            <span className="tmap-zoom-tag">z{Math.round(zoom * 10) / 10}</span>
             <span className="tmap-count-tag">
               {filteredReports.length} {t('reportsVisible')}
             </span>
@@ -489,7 +618,9 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
                     ? activeCommuneDetail.name_ar
                     : activeCommuneDetail.name_fr}
                 </h3>
-                <small>{activeCommuneDetail.province} · {activeCommuneDetail.code}</small>
+                <small>
+                  {activeCommuneDetail.province} · {activeCommuneDetail.code}
+                </small>
               </div>
               <button
                 type="button"
@@ -578,35 +709,30 @@ export default function TerritoryMap({ h = 560, customReports = null, showHeader
         </div>
       </div>
 
-      {/* Integrated Bottom Temporal Cursor */}
+      {/* Ultra-smooth Animated Bottom Temporal Timeline */}
       <div className="tmap-timebar">
         <div className="tmap-time-label">
           <Clock size={16} />
           <span>{t(activeWindow.labelKey)}</span>
         </div>
-        <div className="tmap-slider-wrap">
-          <input
-            type="range"
-            min={0}
-            max={TIME_WINDOWS.length - 1}
-            step={1}
-            value={timeIndex}
-            onChange={e => setTimeIndex(Number(e.target.value))}
-            className="tmap-slider"
-            aria-label={t(activeWindow.labelKey)}
+        <div className="tmap-seg-track" role="tablist" aria-label={t(activeWindow.labelKey)}>
+          <span
+            className="tmap-seg-thumb"
+            style={{ transform: `translateX(${(lang === 'ar' ? -timeIndex : timeIndex) * 100}%)` }}
+            aria-hidden="true"
           />
-          <div className="tmap-time-steps">
-            {TIME_WINDOWS.map((w, idx) => (
-              <button
-                key={w.key}
-                type="button"
-                className={idx === timeIndex ? 'on' : ''}
-                onClick={() => setTimeIndex(idx)}
-              >
-                {t(w.labelKey)}
-              </button>
-            ))}
-          </div>
+          {TIME_WINDOWS.map((w, idx) => (
+            <button
+              key={w.key}
+              type="button"
+              role="tab"
+              aria-selected={idx === timeIndex}
+              className={idx === timeIndex ? 'on' : ''}
+              onClick={() => setTimeIndex(idx)}
+            >
+              {t(w.labelKey)}
+            </button>
+          ))}
         </div>
       </div>
     </section>
