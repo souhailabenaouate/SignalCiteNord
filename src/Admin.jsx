@@ -3,7 +3,8 @@ import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { LayoutDashboard, Siren, Map, MessageCircle, Users, BarChart3, Settings, BellRing, CheckCircle2, ClipboardList, Flame, UserCheck, X, Copy } from 'lucide-react'
 import { useApp, age, isOverdue, sortAlerts, fmt, SLA, ADMIN_CODE } from './store'
-import { AppShell, Urgency, AlertMap, Chat, ACard } from './shared'
+import { AppShell, Urgency, Chat, ACard } from './shared'
+import TerritoryMap from './TerritoryMap'
 
 export function AdminShell() {
   const { alerts, users } = useApp()
@@ -42,6 +43,7 @@ export function AdminDash() {
       {late.length > 0 && <div className="banner"><BellRing size={22} /><span><b>{late.length}</b> {t('overdueTitle')}</span>
         <button className="btn y sm" onClick={() => { late.forEach(a => escalate(a.id, true)); setSent(true) }}>{sent ? t('notified') : t('notify')}</button></div>}
       <div className="kpis">{kpi.map(([k, v, I]) => <div key={k} className={'card kpi ' + k}><span className="kico"><I size={20} /></span><b>{v}</b><span>{t(k)}</span></div>)}</div>
+      <TerritoryMap h={470} />
       <div className="dash-grid">
         <div><h2>{t('unassigned')}</h2><div className="cards">{unassigned.slice(0, 4).map(a => <ACard key={a.id} a={a}><AssignSelect a={a} /></ACard>)}</div></div>
         <div className="side"><div className="card"><h3>{t('workload')}</h3>
@@ -74,8 +76,8 @@ export function AlertsPage() {
 }
 
 export function MapPage() {
-  const { t, alerts } = useApp()
-  return <><h1>{t('map')}</h1><AlertMap list={alerts.filter(a => a.status !== 'resolved')} h={560} /></>
+  const { t } = useApp()
+  return <><h1>{t('map')}</h1><TerritoryMap h={560} /></>
 }
 
 export function TeamPage() {
