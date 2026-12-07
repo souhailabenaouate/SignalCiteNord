@@ -28,6 +28,11 @@ class Report(Base):
     media_url = Column(String(500))
     cluster_id = Column(String(40), index=True)
     timestamp = Column(DateTime, default=_now, index=True)
+    # --- ajouts (chatbot / suivi) : purement additifs, le contrat d'origine est conservé
+    status = Column(String(12), default="ouvert", index=True)       # ouvert | en_cours | resolu
+    tracking_code = Column(String(12), unique=True, index=True)     # SCN-0142
+    assigned_to = Column(String(40))
+    resolved_at = Column(DateTime)
 
 
 class Ivt(Base):
