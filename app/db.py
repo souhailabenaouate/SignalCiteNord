@@ -33,6 +33,7 @@ class Report(Base):
     tracking_code = Column(String(12), unique=True, index=True)     # SCN-0142
     assigned_to = Column(String(40))
     resolved_at = Column(DateTime)
+    owner = Column(String(120), index=True)   # email du citoyen connecté (NULL = anonyme)
 
 
 class Ivt(Base):
