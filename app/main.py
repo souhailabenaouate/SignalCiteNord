@@ -1,3 +1,7 @@
+from dotenv import load_dotenv
+
+load_dotenv()  # doit rester AVANT les imports de l'app
+
 from datetime import datetime
 from typing import Literal, Optional
 
@@ -7,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from . import services as svc
+from .auth import router as auth_router, citizen_from_header
 from .chat import ChatIn, handle_chat
 from .db import Report, get_db, init_db
 
@@ -14,6 +19,7 @@ TYPES = Literal["dechets", "voirie", "eclairage", "eau", "littoral", "autre"]
 
 app = FastAPI(title="SignalCité Nord API", version="1.1")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth_router)
 
 
 @app.on_event("startup")
@@ -62,10 +68,16 @@ def health():
 
 
 @app.post("/reports", response_model=ReportOut, status_code=201)
-def create_report(body: ReportIn, db: Session = Depends(get_db)):
+def create_report(body: ReportIn, db: Session = Depends(get_db),
+                  citizen: Optional[str] = Depends(citizen_from_header)):
     ident = body.id_anon or (svc.anonymize(body.phone) if body.phone else "anonyme")
-    return svc.make_report(db, type=body.type, urgency=body.urgency, lat=body.lat, lon=body.lon,
-                           text=body.text, media_url=body.media_url, id_anon=ident, timestamp=body.timestamp)
+    r = svc.make_report(db, type=body.type, urgency=body.urgency, lat=body.lat, lon=body.lon,
+                        text=body.text, media_url=body.media_url, id_anon=ident, timestamp=body.timestamp)
+    if citizen:  # connecté : on rattache au compte ; sinon owner reste NULL
+        r.owner = citizen
+        db.commit()
+        db.refresh(r)
+    return r
 
 
 @app.get("/reports", response_model=list[ReportOut])
@@ -85,6 +97,14 @@ def list_reports(
     if status:
         q = q.filter(Report.status == status)
     return q.order_by(Report.timestamp.desc()).limit(limit).all()
+
+
+# IMPORTANT : cette route doit rester AVANT /reports/{code}, sinon "mine" serait pris pour un code
+@app.get("/reports/mine", response_model=list[ReportOut])
+def my_reports(db: Session = Depends(get_db), citizen: Optional[str] = Depends(citizen_from_header)):
+    if not citizen:
+        raise HTTPException(401, "Connexion requise.")
+    return db.query(Report).filter(Report.owner == citizen).order_by(Report.timestamp.desc()).all()
 
 
 @app.get("/reports/{code}", response_model=ReportOut)

@@ -2,11 +2,10 @@ import ChatWidget from "./ChatWidget";
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { MessageCircle, LocateFixed, Send, CheckCircle2, Home, PlusCircle, ListChecks, Map, LifeBuoy, ArrowRight } from 'lucide-react'
 import { useApp } from './store'
 import { AppShell, AlertMap, ACard, Steps } from './shared'
 import TerritoryMap from './TerritoryMap'
-
+import { MessageCircle, LocateFixed, Send, CheckCircle2, Home, PlusCircle, ListChecks, Map, LifeBuoy, ArrowRight, LogOut } from 'lucide-react'
 const TYPES = ['waste', 'road', 'light', 'water', 'coast', 'other']
 const WA = 'https://wa.me/212600000000?text=Bonjour%20SignalCit%C3%A9%20Nord' // replace with the real WhatsApp number
 
@@ -25,6 +24,26 @@ export function CitizenShell() {
 
 const useMine = () => { const { alerts, mine } = useApp(); return alerts.filter(a => mine.includes(a.id)).reverse() }
 
+// Invitation à se connecter pour suivre ses signalements (masquée si déjà connecté)
+// Non connecté : invitation à se connecter. Connecté : nom + bouton Déconnexion.
+function LoginBanner() {
+  const { t, user, logout } = useApp()
+  if (user?.role === 'citizen') {
+    return (
+      <div className="card row">
+        <p>{user.name} · {user.email}</p>
+        <button type="button" className="btn g sm" onClick={logout}><LogOut size={14} /> {t('logout')}</button>
+      </div>
+    )
+  }
+  return (
+    <div className="card row">
+      <p>{t('trackBanner')}</p>
+      <Link to="/login" state={{ role: 'citizen' }} className="btn sm">{t('signin')}</Link>
+    </div>
+  )
+}
+
 export function CitizenHome() {
   const { t, alerts } = useApp()
   const my = useMine()
@@ -32,6 +51,7 @@ export function CitizenHome() {
   return (
     <>
       <section className="welcome"><div><h1>{t('welcomeC')}</h1><p>{t('quick')}</p></div></section>
+      <LoginBanner />
       <div className="quick">
         <motion.a whileHover={{ y: -6 }} className="card wa" href={WA} target="_blank" rel="noreferrer"><MessageCircle size={34} /><h3>{t('wa')}</h3><p>{t('waSub')}</p></motion.a>
         <motion.div whileHover={{ y: -6 }}><Link to="/app/report" className="card qa"><PlusCircle size={34} /><h3>{t('form')}</h3><p>{t('reportSub')}</p></Link></motion.div>
@@ -66,6 +86,7 @@ export function CitizenReport() {
   return (
     <>
       <h1>{t('reportTitle')}</h1><p className="lead">{t('reportSub')}</p>
+      <LoginBanner />
       <div className="two">
         <a className="card wa" href={WA} target="_blank" rel="noreferrer"><MessageCircle size={34} /><h3>{t('wa')}</h3><p>{t('waSub')}</p></a>
         <form className="card" onSubmit={submit}>

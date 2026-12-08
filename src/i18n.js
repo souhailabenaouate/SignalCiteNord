@@ -31,7 +31,12 @@ export const T = {
     locate: 'Utiliser ma position', located: 'Position enregistrée', send: 'Envoyer l’alerte', sent: 'Alerte envoyée, numéro', staffLogin: 'Équipe',
     commune: 'Commune', hoursShort: 'h', fbTitle: 'Un problème avec l’application ?', fbSub: 'Dites-nous ce qui ne marche pas. Nous répondons vite.',
     subject: 'Sujet', bug: 'Bug', idea: 'Suggestion', other: 'Autre', message: 'Message', thanks: 'Merci, votre message est envoyé.', sendMsg: 'Envoyer',
-    demoData: 'Données de démonstration', ai: 'Urgence estimée par l’IA (démo)', wApp: 'Application', wWa: 'WhatsApp'
+    demoData: 'Données de démonstration', ai: 'Urgence estimée par l’IA (démo)', wApp: 'Application', wWa: 'WhatsApp',
+    trackBanner: 'Connectez-vous pour suivre l’avancement de vos signalements',
+    citizen: 'Citoyen',                                         
+    citizenSub: 'Suivez l’avancement de vos signalements.',    
+    logout: 'Déconnexion',
+
   },
   en: {
     login: 'Log in', logout: 'Log out', enter: 'Open the app', how: 'How it works',
@@ -64,7 +69,13 @@ export const T = {
     locate: 'Use my location', located: 'Location saved', send: 'Send alert', sent: 'Alert sent, number', staffLogin: 'Staff',
     commune: 'Commune', hoursShort: 'h', fbTitle: 'A problem with the app?', fbSub: 'Tell us what is not working. We reply fast.',
     subject: 'Subject', bug: 'Bug', idea: 'Suggestion', other: 'Other', message: 'Message', thanks: 'Thank you, your message was sent.', sendMsg: 'Send',
-    demoData: 'Demo data', ai: 'Urgency estimated by AI (demo)', wApp: 'App', wWa: 'WhatsApp'
+    demoData: 'Demo data', ai: 'Urgency estimated by AI (demo)', wApp: 'App', wWa: 'WhatsApp',
+    trackBanner: 'Sign in to track the progress of your reports',
+    citizen: 'Citizen',                                          
+    citizenSub: 'Track the progress of your reports.',          
+    logout: 'Log out',
+
+
   },
   ar: {
     login: 'تسجيل الدخول', logout: 'تسجيل الخروج', enter: 'افتح التطبيق', how: 'كيف يعمل',
@@ -96,7 +107,11 @@ export const T = {
     locate: 'استعمال موقعي', located: 'تم حفظ الموقع', send: 'إرسال البلاغ', sent: 'تم إرسال البلاغ، رقمه', staffLogin: 'الفريق',
     commune: 'الجماعة', hoursShort: 'س', fbTitle: 'مشكلة في التطبيق؟', fbSub: 'أخبرنا بما لا يعمل. نرد بسرعة.',
     subject: 'الموضوع', bug: 'خلل', idea: 'اقتراح', other: 'آخر', message: 'الرسالة', thanks: 'شكراً، تم إرسال رسالتك.', sendMsg: 'إرسال',
-    demoData: 'بيانات تجريبية', ai: 'الاستعجال مقدَّر بالذكاء الاصطناعي (تجريبي)', wApp: 'التطبيق', wWa: 'واتساب'
+    demoData: 'بيانات تجريبية', ai: 'الاستعجال مقدَّر بالذكاء الاصطناعي (تجريبي)', wApp: 'التطبيق', wWa: 'واتساب',
+    trackBanner: 'سجّل الدخول لمتابعة تقدّم بلاغاتك',   
+    citizen: 'مواطن', 
+    citizenSub: 'تابع تقدّم بلاغاتك.',                                                                      
+    logout: 'تسجيل الخروج',                           
   }
 }
 

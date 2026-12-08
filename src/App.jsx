@@ -5,6 +5,7 @@ import Login from './Login'
 import { CitizenShell, CitizenHome, CitizenReport, CitizenMine, CitizenMap, CitizenHelp } from './Citizen'
 import { AdminShell, AdminDash, AlertsPage, MapPage, TeamPage, AnalyticsPage, SettingsPage, WhatsAppPage } from './Admin'
 import { TechShell, TechDash, TechTasks, TechMap } from './Tech'
+import ResetPassword from './ResetPassword'
 
 function Private({ role, children }) {
   const { user } = useApp()
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="tasks" element={<TechTasks />} />
         <Route path="map" element={<TechMap />} />
       </Route>
+      <Route path="/reset" element={<ResetPassword />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

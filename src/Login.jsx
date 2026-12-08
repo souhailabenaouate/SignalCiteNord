@@ -1,37 +1,54 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Mail, Lock, User, ArrowLeft, ShieldCheck, Wrench, KeyRound } from 'lucide-react'
 import { useApp, ADMIN_CODE } from './store'
 import { Brand, Controls, Mountains } from './shared'
 
-const ROLES = [['admin', ShieldCheck], ['technician', Wrench]]
-const HINT = { admin: 'admin@signalcite.ma / admin123', technician: 'tech@signalcite.ma / tech123' }
+const ROLES = [['admin', ShieldCheck], ['technician', Wrench], ['citizen', User]]
+const HINT = { admin: 'admin@signalcite.ma / admin123', technician: 'tech@signalcite.ma / tech123', citizen: '' }
+const homeOf = r => (r === 'admin' ? '/admin' : r === 'citizen' ? '/app' : '/tech')
 
 export default function Login() {
-  const { t, login, signup, user } = useApp()
+  const { t, login, signup, signupCitizen, user } = useApp()
   const nav = useNavigate()
-  const [role, setRole] = useState('admin')
+  const loc = useLocation()
+  const [role, setRole] = useState(loc.state?.role || 'admin')
   const [mode, setMode] = useState('in') // in | up | forgot
   const [f, setF] = useState({ name: '', email: '', pw: '', code: '' })
   const [err, setErr] = useState('')
   const [msg, setMsg] = useState('')
-  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/tech'} replace />
+  if (user) return <Navigate to={homeOf(user.role)} replace />
   const set = k => e => { setF({ ...f, [k]: e.target.value }); setErr(false) }
   const go = m => { setMode(m); setErr(false); setMsg('') }
-  const submit = e => {
+  const submit = async e => {
     e.preventDefault()
     if (mode === 'in') {
-      const r = login(f.email, f.pw, role)
-      return r === true ? nav(role === 'admin' ? '/admin' : '/tech') : setErr(r === 'pending' ? t('pendingErr') : t('loginErr'))
+      const r = await login(f.email, f.pw, role)
+      return r === true ? nav(homeOf(role)) : setErr(r === 'pending' ? t('pendingErr') : t('loginErr'))
     }
     if (mode === 'up') {
-      const r = signup({ ...f, role })   // admin: access code, active at once. technician: waits for an admin. TODO: POST /auth/register
+      if (role === 'citizen') {
+        const r = await signupCitizen(f)
+        if (r === 'ok') return nav('/app')
+        return setErr(r === 'exists' ? t('existsErr') : r === 'short' ? t('pwShort') : t('netErr'))
+      }
+      const r = signup({ ...f, role })   // admin: access code, active at once. technician: waits for an admin.
       if (r === 'ok') return nav('/admin')
       if (r === 'pending') return setMsg(t('signupDone'))
       return setErr(r === 'code' ? t('codeErr') : t('existsErr'))
     }
-    setMsg(t('resetDone'))                              // TODO: POST /auth/forgot
+    // Mot de passe oublié : l'envoi n'est fait que pour les techniciens et les citoyens
+    if (role === 'technician' || role === 'citizen') {
+      try {
+        await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/auth/forgot-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: f.email, role }),
+        })
+      } catch (e) { console.error(e) }
+    }
+    setMsg(t('resetDone'))
   }
   const title = { in: t('signin'), up: t('signup'), forgot: t('resetTitle') }[mode]
   return (
@@ -49,7 +66,7 @@ export default function Login() {
         <div className="auth-form">
           <div className="roles">
             {ROLES.map(([r, I]) => (
-              <button type="button" key={r} className={role === r ? 'on' : ''} onClick={() => { setRole(r); setErr(false) }}>
+              <button type="button" key={r} className={role === r ? 'on' : ''} onClick={() => { setRole(r); setErr(false); setMsg('') }}>
                 {role === r && <motion.i layoutId="rolepill" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
                 <span><I size={15} /> {t(r)}</span>
               </button>
@@ -58,19 +75,19 @@ export default function Login() {
           <AnimatePresence mode="wait">
             <motion.form key={mode} onSubmit={submit} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.25 }}>
               <h1>{title}</h1>
-              <p className="sub">{t(role)} · {t('loginSub')}</p>
+              <p className="sub">{role === 'citizen' ? t('citizenSub') : `${t(role)} · ${t('loginSub')}`}</p>
               {mode === 'up' && <label className="pill"><User size={18} /><input required placeholder={t('name')} value={f.name} onChange={set('name')} /></label>}
               <label className="pill"><Mail size={18} /><input type="email" required placeholder={t('email')} value={f.email} onChange={set('email')} /></label>
               {mode === 'up' && role === 'admin' && <><label className="pill"><KeyRound size={18} /><input required placeholder={t('accessCode')} value={f.code} onChange={set('code')} /></label><small className="hint">{t('codeHint')} ({ADMIN_CODE})</small></>}
-              {mode !== 'forgot' && <label className="pill"><Lock size={18} /><input type="password" required placeholder={t('pass')} value={f.pw} onChange={set('pw')} /></label>}
+              {mode !== 'forgot' && <label className="pill"><Lock size={18} /><input type="password" required minLength={mode === 'up' && role === 'citizen' ? 8 : undefined} placeholder={t('pass')} value={f.pw} onChange={set('pw')} /></label>}
               {mode === 'in' && <button type="button" className="lnk end" onClick={() => go('forgot')}>{t('forgot')}</button>}
               {err && <div className="err">{err}</div>}
               {msg && <div className="okmsg">{msg}</div>}
-              <button className="btn y big wide">{mode === 'in' ? t('login') : mode === 'up' ? (role === 'admin' ? t('signup') : t('createReq')) : t('resetBtn')}</button>
+              <button className="btn y big wide">{mode === 'in' ? t('login') : mode === 'up' ? (role === 'technician' ? t('createReq') : t('signup')) : t('resetBtn')}</button>
               {mode === 'in' && <p className="switch">{t('noAcct')} <button type="button" className="lnk" onClick={() => go('up')}>{t('signup')}</button></p>}
               {mode === 'up' && <p className="switch">{t('haveAcct')} <button type="button" className="lnk" onClick={() => go('in')}>{t('signin')}</button></p>}
               {mode === 'forgot' && <p className="switch"><button type="button" className="lnk" onClick={() => go('in')}>{t('backLogin')}</button></p>}
-              {mode === 'in' && <details className="demo"><summary>{t('demo')}</summary><code>{HINT[role]}</code></details>}
+              {mode === 'in' && HINT[role] && <details className="demo"><summary>{t('demo')}</summary><code>{HINT[role]}</code></details>}
             </motion.form>
           </AnimatePresence>
         </div>
