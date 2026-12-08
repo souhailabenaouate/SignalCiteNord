@@ -44,7 +44,34 @@ export function Provider({ children }) {
   const [notifs, setNotifs] = useState([])
   const [mine, setMine] = useState(JSON.parse(ls('mine', '[]')))
   const [, tick] = useState(0)
+  useEffect(() => {
+    const revType = { dechets: 'waste', voirie: 'road', eclairage: 'light', eau: 'water', littoral: 'coast', autre: 'other' }
+    const revUrg = u => (u >= 5 ? 'critical' : u === 4 ? 'high' : u === 3 ? 'medium' : 'low')
+    const revStatus = { ouvert: 'new', en_cours: 'progress', resolu: 'resolved' }
+    const baseUrl = (import.meta.env?.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
+    fetch(`${baseUrl}/reports?limit=500`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(rows => {
+        if (!Array.isArray(rows) || !rows.length) return
+        setAlerts(
+          rows.map(r => ({
+            id: r.tracking_code || `SCN-${String(r.id).padStart(4, '0')}`,
+            type: revType[r.type] || r.type || 'road',
+            urgency: typeof r.urgency === 'number' ? revUrg(r.urgency) : r.urgency || 'medium',
+            commune: r.commune || '',
+            lat: r.lat,
+            lon: r.lon,
+            created: Date.parse(r.timestamp) || Date.now(),
+            src: 'app',
+            status: r.status === 'ouvert' && r.assigned_to ? 'assigned' : (revStatus[r.status] || r.status || 'new'),
+            desc: r.text || '',
+            assignee: r.assigned_to || null,
+          }))
+        )
+      })
+      .catch(() => {})
+  }, [])
   useEffect(() => {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
     document.documentElement.lang = lang
@@ -54,7 +81,23 @@ export function Provider({ children }) {
   useEffect(() => { const i = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(i) }, [])
 
   const t = k => T[lang][k] || T.fr[k] || k
-  const upd = (id, p) => setAlerts(l => l.map(a => (a.id === id ? { ...a, ...p } : a)))
+  const upd = (id, p) => {
+    setAlerts(l => l.map(a => (a.id === id ? { ...a, ...p } : a)))
+    const statusMap = { new: 'ouvert', assigned: 'ouvert', progress: 'en_cours', resolved: 'resolu' }
+    const urgMap = { low: 2, medium: 3, high: 4, critical: 5 }
+    const baseUrl = (import.meta.env?.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+    const payload = {}
+    if (p.status) payload.status = statusMap[p.status] || p.status
+    if ('assignee' in p && p.assignee) payload.assigned_to = p.assignee
+    if (p.urgency) payload.urgency = urgMap[p.urgency] || 3
+    if (Object.keys(payload).length) {
+      fetch(`${baseUrl}/reports/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {})
+    }
+  }
   const escalate = (id, manual) => { upd(id, { escalated: true }); setNotifs(n => [{ id, time: Date.now(), manual }, ...n]) }
   // Automatic escalation: an overdue alert not yet escalated notifies the technicians.
   useEffect(() => { alerts.filter(a => isOverdue(a) && !a.escalated).forEach(a => escalate(a.id)) })
@@ -78,10 +121,37 @@ export function Provider({ children }) {
   const approve = email => setUsers(l => l.map(u => (u.email === email ? { ...u, ok: true } : u)))
   const reject = email => setUsers(l => l.filter(u => u.email !== email))
   const logout = () => { setUser(null); localStorage.removeItem('user') }
-  const addAlert = f => {
-    const id = 'SCN-' + String(151 + alerts.length - seed.length).padStart(4, '0')
-    const urgency = f.type === 'water' ? 'high' : 'medium' // placeholder for the AI urgency score
-    setAlerts(l => [...l, { id, ...f, urgency, created: Date.now(), src: 'app', status: 'new', assignee: null }])
+const addAlert = async f => {
+    const typeMap = { waste: 'dechets', road: 'voirie', light: 'eclairage', water: 'eau', coast: 'littoral', other: 'autre' }
+    const fullDesc = f.type === 'other' && f.customType?.trim()
+      ? `[Autre: ${f.customType.trim()}] ${f.desc || ''}`.trim()
+      : (f.desc || '')
+    const urgMap = { low: 2, medium: 3, high: 4, critical: 5 }
+    const urgencyStr = f.urgency || 'medium'
+    const urgencyNum = urgMap[urgencyStr] || 3
+    const baseUrl = (import.meta.env?.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+    let id = 'SCN-' + String(151 + alerts.length - seed.length).padStart(4, '0')
+    try {
+      const res = await fetch(`${baseUrl}/reports`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: typeMap[f.type] || 'voirie',
+          urgency: urgencyNum,
+          lat: Number(f.lat),
+          lon: Number(f.lon),
+          text: fullDesc,
+        }),
+      })
+      if (res.ok) {
+        const saved = await res.json()
+        if (saved?.tracking_code) id = saved.tracking_code
+      }
+    } catch {
+      // Fallback hors-ligne si l'API n'est pas lancée
+    }
+
+    setAlerts(l => [...l, { id, ...f, urgency: urgencyStr, created: Date.now(), src: 'app', status: 'new', assignee: null }])
     setMine(m => { const n = [...m, id]; localStorage.setItem('mine', JSON.stringify(n)); return n })
     return id
   }

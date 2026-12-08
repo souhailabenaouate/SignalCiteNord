@@ -7,7 +7,7 @@ import { useApp } from './store'
 import { AppShell, AlertMap, ACard, Steps } from './shared'
 import TerritoryMap from './TerritoryMap'
 
-const TYPES = ['waste', 'road', 'light', 'water', 'coast']
+const TYPES = ['waste', 'road', 'light', 'water', 'coast', 'other']
 const WA = 'https://wa.me/212600000000?text=Bonjour%20SignalCit%C3%A9%20Nord' // replace with the real WhatsApp number
 
 export function CitizenShell() {
@@ -52,11 +52,17 @@ export function CitizenHome() {
 
 export function CitizenReport() {
   const { t, addAlert } = useApp()
-  const [f, setF] = useState({ type: 'road', desc: '', commune: 'Tanger', lat: 35.767, lon: -5.8 })
+  const [f, setF] = useState({ type: 'road', customType: '', urgency: 'medium', desc: '', commune: 'Tanger', lat: 35.767, lon: -5.8 })
   const [loc, setLoc] = useState(false)
   const [done, setDone] = useState(null)
   const locate = () => navigator.geolocation?.getCurrentPosition(p => { setF(x => ({ ...x, lat: p.coords.latitude, lon: p.coords.longitude })); setLoc(true) })
-  const submit = e => { e.preventDefault(); setDone(addAlert(f)); setF({ ...f, desc: '' }); setLoc(false) }
+  const submit = async e => {
+    e.preventDefault()
+    const code = await addAlert(f)
+    setDone(code)
+    setF({ ...f, customType: '', urgency: 'medium', desc: '' })
+    setLoc(false)
+  }
   return (
     <>
       <h1>{t('reportTitle')}</h1><p className="lead">{t('reportSub')}</p>
@@ -65,7 +71,11 @@ export function CitizenReport() {
         <form className="card" onSubmit={submit}>
           <h3>{t('form')}</h3>
           <label>{t('type')}<select value={f.type} onChange={e => setF({ ...f, type: e.target.value })}>{TYPES.map(k => <option key={k} value={k}>{t(k)}</option>)}</select></label>
+          {f.type === 'other' && (
+            <label>{t('otherLabel')}<input required placeholder="Ex: Bruit, animal errant, arbre tombé..." value={f.customType} onChange={e => setF({ ...f, customType: e.target.value })} /></label>
+          )}
           <label>{t('commune')}<select value={f.commune} onChange={e => setF({ ...f, commune: e.target.value })}>{['Tanger', 'Assilah', 'M’diq', 'Fnideq', 'Tétouan', 'Chefchaouen', 'Ouezzane'].map(c => <option key={c}>{c}</option>)}</select></label>
+          <label>Degré d'urgence<select value={f.urgency} onChange={e => setF({ ...f, urgency: e.target.value })}>{['low', 'medium', 'high', 'critical'].map(u => <option key={u} value={u}>{t(u)}</option>)}</select></label>
           <label>{t('desc')}<textarea required rows={3} value={f.desc} onChange={e => setF({ ...f, desc: e.target.value })} /></label>
           <div className="row"><button type="button" className="btn g" onClick={locate}><LocateFixed size={16} /> {loc ? t('located') : t('locate')}</button><button className="btn"><Send size={16} /> {t('send')}</button></div>
           <small>{t('ai')}</small>

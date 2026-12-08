@@ -10,7 +10,7 @@ from . import services as svc
 from .chat import ChatIn, handle_chat
 from .db import Report, get_db, init_db
 
-TYPES = Literal["dechets", "voirie", "eclairage", "eau", "littoral"]
+TYPES = Literal["dechets", "voirie", "eclairage", "eau", "littoral", "autre"]
 
 app = FastAPI(title="SignalCité Nord API", version="1.1")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])

@@ -18,7 +18,15 @@ export function TechShell() {
 
 function Task({ a }) {
   const { t, upd } = useApp()
-  const [note, setNote] = useState(''); const [fin, setFin] = useState(false)
+  const [note, setNote] = useState('')
+  const [fin, setFin] = useState(false)
+  const [urgOk, setUrgOk] = useState(() => Boolean(a.urgencyVerified || JSON.parse(localStorage.getItem('verified_urg') || '{}')[a.id]))
+  const markVerified = () => {
+    const v = JSON.parse(localStorage.getItem('verified_urg') || '{}')
+    v[a.id] = true
+    localStorage.setItem('verified_urg', JSON.stringify(v))
+    setUrgOk(true)
+  }
   return (
     <div>
       <ACard a={a}>
@@ -26,6 +34,23 @@ function Task({ a }) {
         {a.status === 'assigned' && <button className="btn sm" onClick={() => upd(a.id, { status: 'progress' })}><Play size={14} /> {t('start')}</button>}
         {a.status === 'progress' && !fin && <button className="btn sm y" onClick={() => setFin(true)}><CheckCircle2 size={14} /> {t('finish')}</button>}
       </ACard>
+      <div className="row" style={{ marginTop: 8, alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <small>Urgence citoyen : <b>{t(a.urgency)}</b></small>
+        <select
+          value={a.urgency}
+          onChange={e => { upd(a.id, { urgency: e.target.value, urgencyVerified: true }); markVerified() }}
+          style={{ width: 'auto', padding: '4px 8px' }}
+        >
+          {['low', 'medium', 'high', 'critical'].map(u => <option key={u} value={u}>{t(u)}</option>)}
+        </select>
+        {!urgOk ? (
+          <button className="btn sm g" type="button" onClick={() => { upd(a.id, { urgency: a.urgency, urgencyVerified: true }); markVerified() }}>
+            Valider le degré
+          </button>
+        ) : (
+          <small style={{ color: '#22c55e', fontWeight: 600 }}>✓ Degré validé</small>
+        )}
+      </div>
       <Steps status={a.status} />
       {fin && <div className="card noteform"><label>{t('note')}<textarea rows={2} value={note} onChange={e => setNote(e.target.value)} /></label>
         <button className="btn sm y" onClick={() => upd(a.id, { status: 'resolved', note })}>{t('resolve')}</button></div>}

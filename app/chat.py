@@ -12,7 +12,7 @@ from . import services as svc
 from .geo import find_commune_in_text
 
 MODEL = os.getenv("CHAT_MODEL", "claude-sonnet-5-5")
-TYPES = ["dechets", "voirie", "eclairage", "eau", "littoral"]
+TYPES = ["dechets", "voirie", "eclairage", "eau", "littoral", "autre"]
 
 
 class ChatIn(BaseModel):
