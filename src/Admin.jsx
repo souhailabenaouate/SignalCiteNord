@@ -119,7 +119,7 @@ export function AnalyticsPage() {
       <div className="kpis"><div className="card kpi"><b>{rate}%</b><span>{t('resRate')}</span></div><div className="card kpi"><b>{fmt(avg)}</b><span>{t('openAge')}</span></div></div>
       <div className="grid3"><div className="card"><h3>{t('byCommune')}</h3><Bars rows={communes} /></div>
         <div className="card"><h3>{t('bySource')}</h3><Bars rows={[[t('wWa'), wa], [t('wApp'), alerts.length - wa]]} /></div>
-        <div className="card"><h3>{t('byType')}</h3><Bars rows={['waste', 'road', 'light', 'water', 'coast'].map(k => [t(k), alerts.filter(a => a.type === k).length])} /></div></div>
+        <div className="card"><h3>{t('byType')}</h3><Bars rows={['waste', 'road', 'light', 'water', 'coast', 'other'].map(k => [t(k), alerts.filter(a => a.type === k).length])} /></div></div>
       <small>{t('demoData')}</small>
     </>
   )

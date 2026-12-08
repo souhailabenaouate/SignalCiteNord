@@ -428,7 +428,7 @@ export function normalizeReport(r, idx = 0) {
         ? Date.parse(rawCreated) || Date.now()
         : Date.now()
   return {
-    id: r.id || `REP-${idx + 1}`,
+    id: r.tracking_code || r.id || `REP-${idx + 1}`,
     type: r.type || r.category || 'road',
     urgency: r.urgency || r.priority || 'medium',
     status: r.status || 'new',
@@ -448,7 +448,7 @@ export function normalizeReport(r, idx = 0) {
  * Fetch GET /reports from backend, falling back cleanly to local store alerts + regional seed.
  */
 export async function fetchReportsWithFallback(storeAlerts = []) {
-  const baseUrl = (import.meta.env?.VITE_API_URL || '').replace(/\/$/, '')
+  const baseUrl = (import.meta.env?.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 2500)
 
