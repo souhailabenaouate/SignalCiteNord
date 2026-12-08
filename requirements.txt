@@ -9,3 +9,5 @@ shapely>=2.0
 httpx
 pytest
 anthropic>=0.40
+python-dotenv
+itsdangerous

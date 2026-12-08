@@ -19,10 +19,10 @@ export default function Login() {
   if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/tech'} replace />
   const set = k => e => { setF({ ...f, [k]: e.target.value }); setErr(false) }
   const go = m => { setMode(m); setErr(false); setMsg('') }
-  const submit = e => {
+    const submit = async e => {
     e.preventDefault()
     if (mode === 'in') {
-      const r = login(f.email, f.pw, role)
+      const r = await login(f.email, f.pw, role)
       return r === true ? nav(role === 'admin' ? '/admin' : '/tech') : setErr(r === 'pending' ? t('pendingErr') : t('loginErr'))
     }
     if (mode === 'up') {
@@ -31,7 +31,17 @@ export default function Login() {
       if (r === 'pending') return setMsg(t('signupDone'))
       return setErr(r === 'code' ? t('codeErr') : t('existsErr'))
     }
-    setMsg(t('resetDone'))                              // TODO: POST /auth/forgot
+    // Mot de passe oublié : l'envoi n'est fait que pour les techniciens
+    if (role === 'technician') {
+      try {
+        await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/auth/forgot-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: f.email, role: 'technician' }),
+        })
+      } catch (e) { console.error(e) }
+    }
+    setMsg(t('resetDone'))
   }
   const title = { in: t('signin'), up: t('signup'), forgot: t('resetTitle') }[mode]
   return (

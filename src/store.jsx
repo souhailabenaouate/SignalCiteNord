@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { T } from './i18n'
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 export const SLA = { critical: 2, high: 6, medium: 24, low: 72 } // hours before technicians are alerted (editable by admins)
 export const RANK = { critical: 0, high: 1, medium: 2, low: 3 }
@@ -60,8 +61,23 @@ export function Provider({ children }) {
   useEffect(() => { alerts.filter(a => isOverdue(a) && !a.escalated).forEach(a => escalate(a.id)) })
 
   const enter = u => { const s = { name: u.name, email: u.email, role: u.role }; setUser(s); localStorage.setItem('user', JSON.stringify(s)) }
-  const login = (email, pw, role) => {
-    const u = users.find(x => x.email === email.trim().toLowerCase() && x.pw === pw && x.role === role)
+  const login = async (email, pw, role) => {
+    email = email.trim().toLowerCase()
+    if (role === 'technician') {
+      try {
+        const res = await fetch(`${API}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password: pw }),
+        })
+        if (res.ok) {
+          const d = await res.json()
+          enter({ name: d.name, email: d.email, role: 'technician' })
+          return true
+        }
+      } catch (e) { console.error(e) }
+    }
+    const u = users.find(x => x.email === email && x.pw === pw && x.role === role)
     if (!u) return false
     if (!u.ok) return 'pending'
     enter(u); return true
