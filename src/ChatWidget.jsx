@@ -184,8 +184,38 @@ function Rich({ text, onCode }) {
   });
 }
 
+function extractN8nText(data) {
+  const item = Array.isArray(data) ? data[0] : data;
+  if (typeof item === "string") return item;
+  return item?.output ?? item?.text ?? item?.reply ?? item?.message ?? "";
+}
+
+async function readWebhookReply(res) {
+  const raw = await res.text();
+  if (!raw) return "";
+  try {
+    return extractN8nText(JSON.parse(raw));
+  } catch {
+    // Support n8n streaming/NDJSON responses if enabled on the Chat Trigger node
+    let streamed = "";
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.replace(/^data:\s*/, "").trim();
+      if (!trimmed) continue;
+      try {
+        const evt = JSON.parse(trimmed);
+        if (evt?.type === "item" && typeof evt.content === "string") streamed += evt.content;
+        else streamed += extractN8nText(evt);
+      } catch {
+        // Ignore non-JSON control lines
+      }
+    }
+    return streamed || raw;
+  }
+}
+
 export default function ChatWidget({
   apiUrl = "http://localhost:8000",
+  webhookUrl = "",
   role: roleProp = "citizen",
   technicianId,
   lang = "fr",
@@ -241,28 +271,43 @@ export default function ChatWidget({
     push(r, { from: "user", text });
     setBusy(true);
     try {
-      const res = await fetch(`${apiUrl.replace(/\/$/, "")}/chat`, {
+      const targetUrl = webhookUrl ? webhookUrl.trim() : `${apiUrl.replace(/\/$/, "")}/chat`;
+      const payload = webhookUrl
+        ? {
+            action: "sendMessage",
+            sessionId: session,
+            chatInput: text,
+            metadata: {
+              role: r,
+              lang,
+              lat: coords ? coords.lat : null,
+              lon: coords ? coords.lon : null,
+            },
+          }
+        : {
+            message: text,
+            role: r,
+            session_id: session,
+            technician_id: technicianId || null,
+            lat: coords ? coords.lat : null,
+            lon: coords ? coords.lon : null,
+            history,
+          };
+      const res = await fetch(targetUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: text,
-          role: r,
-          session_id: session,
-          technician_id: technicianId || null,
-          lat: coords ? coords.lat : null,
-          lon: coords ? coords.lon : null,
-          history,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error(String(res.status));
-      const data = await res.json();
-      push(r, { from: "bot", text: data.reply });
+      const reply = webhookUrl ? await readWebhookReply(res) : (await res.json()).reply;
+      if (!reply) throw new Error("Empty reply");
+      push(r, { from: "bot", text: reply });
     } catch {
       push(r, { from: "bot", error: true, text: t.error });
     } finally {
       setBusy(false);
     }
-  }, [apiUrl, busy, coords, draft, push, role, session, t, technicianId, thread]);
+  }, [apiUrl, busy, coords, draft, lang, push, role, session, t, technicianId, thread, webhookUrl]);
 
   const shareLocation = () => {
     setGeoMsg("");

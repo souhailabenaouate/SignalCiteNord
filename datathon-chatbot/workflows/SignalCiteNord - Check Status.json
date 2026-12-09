@@ -1,0 +1,72 @@
+{
+  "name": "SignalCiteNord - Check Status",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "code"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        16
+      ],
+      "id": "b1afabcf-910e-446d-8c0e-ca94aba19b9b",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'http://host.docker.internal:8000/reports/' + encodeURIComponent($json.code) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        320,
+        16
+      ],
+      "id": "971cc8b1-a299-49b4-ba85-5bead61e04d7",
+      "name": "Get Report Status"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get Report Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "b5e6f9db-57ef-4e4b-93c4-0ffea53ba57f",
+  "meta": {
+    "instanceId": "a24885b737b5d8529746631e396db5b812058c9087c8b806f8a1c0321d0c5171"
+  },
+  "nodeGroups": [],
+  "id": "rqmj47kqiCvmvxOM",
+  "tags": []
+}
