@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 /**
- * Echo, l'assistant SignalCité — bouton flottant (mascotte Echo) + panneau de discussion.
+ * Assistant SignalCité — bouton flottant + panneau de discussion.
  * Aucune dépendance autre que React 17+. Parle à l'API FastAPI : POST {apiUrl}/chat
  *
  * Usage :
@@ -19,10 +19,9 @@ const CODE_OR_URL = /(https?:\/\/[^\s)]+|SCN-\d{3,6})/gi;
 
 const STR = {
   fr: {
-    title: "Echo",
-    sub: "Assistant SignalCité",
-    open: "Ouvrir Echo, l'assistant SignalCité",
-    close: "Fermer Echo",
+    title: "Assistant SignalCité",
+    open: "Ouvrir l'assistant SignalCité",
+    close: "Fermer l'assistant",
     placeholder: "Écrivez votre message…",
     send: "Envoyer",
     share: "Partager ma position",
@@ -34,9 +33,9 @@ const STR = {
     roleLabel: "Profil",
     status: (c) => `Où est ${c} ?`,
     greet: {
-      citizen: "Salut, je suis Echo ! Décrivez le problème et le lieu (ex. « gros trou près de l'école à Assilah »). Je crée le signalement et je vous donne un numéro de suivi.",
-      technician: "Salut, je suis Echo ! Demandez votre prochaine tâche, un itinéraire, ou changez le statut d'un signalement.",
-      admin: "Salut, je suis Echo ! Posez une question sur les données : communes silencieuses, alertes en retard, bilan de la semaine.",
+      citizen: "Bonjour ! Décrivez le problème et le lieu (ex. « gros trou près de l'école à Assilah »). Je crée le signalement et je vous donne un numéro de suivi.",
+      technician: "Bonjour ! Demandez votre prochaine tâche, un itinéraire, ou changez le statut d'un signalement.",
+      admin: "Bonjour ! Posez une question sur les données : communes silencieuses, alertes en retard, bilan de la semaine.",
     },
     chips: {
       citizen: ["Il y a un gros trou près de l'école", "Que se passe-t-il après mon signalement ?"],
@@ -45,10 +44,9 @@ const STR = {
     },
   },
   en: {
-    title: "Echo",
-    sub: "SignalCité assistant",
-    open: "Open Echo, the SignalCité assistant",
-    close: "Close Echo",
+    title: "SignalCité Assistant",
+    open: "Open the SignalCité assistant",
+    close: "Close the assistant",
     placeholder: "Type your message…",
     send: "Send",
     share: "Share my location",
@@ -60,9 +58,9 @@ const STR = {
     roleLabel: "Profile",
     status: (c) => `Where is ${c}?`,
     greet: {
-      citizen: "Hi, I'm Echo! Describe the problem and where it is (e.g. “big hole near the school in Assilah”). I'll file the report and give you a tracking number.",
-      technician: "Hi, I'm Echo! Ask for your next task, directions, or update a report's status.",
-      admin: "Hi, I'm Echo! Ask about the data: silent communes, overdue alerts, this week's summary.",
+      citizen: "Hello! Describe the problem and where it is (e.g. “big hole near the school in Assilah”). I'll file the report and give you a tracking number.",
+      technician: "Hello! Ask for your next task, directions, or update a report's status.",
+      admin: "Hello! Ask about the data: silent communes, overdue alerts, this week's summary.",
     },
     chips: {
       citizen: ["There is a big hole near the school", "What happens after I report?"],
@@ -71,10 +69,9 @@ const STR = {
     },
   },
   ar: {
-    title: "إيكو",
-    sub: "مساعد سيڭنال سيتي",
-    open: "فتح إيكو، مساعد سيڭنال سيتي",
-    close: "إغلاق إيكو",
+    title: "مساعد سيڭنال سيتي",
+    open: "فتح المساعد",
+    close: "إغلاق المساعد",
     placeholder: "اكتب رسالتك…",
     send: "إرسال",
     share: "مشاركة موقعي",
@@ -86,9 +83,9 @@ const STR = {
     roleLabel: "الصفة",
     status: (c) => `أين وصل ${c}؟`,
     greet: {
-      citizen: "مرحبا، أنا إيكو! صف المشكل والمكان (مثلا: «حفرة كبيرة قرب المدرسة في أصيلة»). سأسجل البلاغ وأعطيك رقم تتبع.",
-      technician: "مرحبا، أنا إيكو! اطلب مهمتك التالية أو المسار أو غيّر حالة بلاغ.",
-      admin: "مرحبا، أنا إيكو! اسأل عن المعطيات: الجماعات الصامتة، الإنذارات المتأخرة، حصيلة الأسبوع.",
+      citizen: "مرحبا! صف المشكل والمكان (مثلا: «حفرة كبيرة قرب المدرسة في أصيلة»). سأسجل البلاغ وأعطيك رقم تتبع.",
+      technician: "مرحبا! اطلب مهمتك التالية أو المسار أو غيّر حالة بلاغ.",
+      admin: "مرحبا! اسأل عن المعطيات: الجماعات الصامتة، الإنذارات المتأخرة، حصيلة الأسبوع.",
     },
     chips: {
       citizen: ["هناك حفرة كبيرة قرب المدرسة", "ماذا يحدث بعد البلاغ؟"],
@@ -99,73 +96,58 @@ const STR = {
 };
 
 const CSS = `
-.sc-root{--sc-bg:#F3F6FC;--sc-surface:#fff;--sc-text:#000741;--sc-muted:#4a5578;--sc-line:#d6dbe8;
---sc-bot:#E6EDF9;--sc-user:#062A78;--sc-on-user:#fff;--sc-accent:#EEDD55;--sc-on-accent:#000741;--sc-sea:#095BAF;--sc-warn:#E9AD17;
+.sc-root{--sc-bg:#F6F9FA;--sc-surface:#fff;--sc-text:#12262F;--sc-muted:#566F7B;--sc-line:#D3E0E5;
+--sc-bot:#E7F0F3;--sc-user:#176B87;--sc-on-user:#fff;--sc-accent:#C73E14;--sc-on-accent:#fff;--sc-sea:#176B87;
 position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:2147483000;
-font-family:"Plus Jakarta Sans","Noto Sans Arabic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--sc-text);box-sizing:border-box}
+font-family:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,"Noto Sans Arabic",Roboto,sans-serif;color:var(--sc-text);box-sizing:border-box}
 .sc-root[dir=rtl]{right:auto;left:max(16px,env(safe-area-inset-left))}
 .sc-root *,.sc-root *::before,.sc-root *::after{box-sizing:border-box}
-.sc-dark{--sc-bg:#050C4A;--sc-surface:#0a1450;--sc-text:#EFF0F0;--sc-muted:#a9b3d6;--sc-line:#1b2a70;--sc-bot:#14206a;
---sc-user:#095BAF;--sc-on-user:#fff;--sc-accent:#EEDD55;--sc-on-accent:#000741;--sc-sea:#7db8f0}
-@media (prefers-color-scheme:dark){.sc-auto{--sc-bg:#050C4A;--sc-surface:#0a1450;--sc-text:#EFF0F0;--sc-muted:#a9b3d6;--sc-line:#1b2a70;--sc-bot:#14206a;
---sc-user:#095BAF;--sc-on-user:#fff;--sc-accent:#EEDD55;--sc-on-accent:#000741;--sc-sea:#7db8f0}}
-.sc-launch{display:flex;align-items:center;gap:10px;height:58px;padding:0 20px 0 6px;border-radius:999px;cursor:pointer;
-background:linear-gradient(135deg,#062A78,#000741);color:#fff;font:700 15px/1 inherit;font-family:inherit;border:2px solid var(--sc-accent);box-shadow:0 10px 28px rgba(0,7,65,.45);
-transition:transform .15s,filter .15s}
-.sc-launch:hover{filter:brightness(1.1)}.sc-launch:active{transform:scale(.96)}
-.sc-bub{position:relative;flex:none;width:46px;height:46px;border-radius:50%;background:#fff;display:grid;place-items:center;animation:sc-float 3.4s ease-in-out infinite}
-.sc-bub img{width:38px;height:38px;object-fit:contain;display:block}
-.sc-bub::after{content:"";position:absolute;right:0;bottom:1px;width:11px;height:11px;border-radius:50%;background:#22c55e;border:2px solid #fff}
-@keyframes sc-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-.sc-panel{position:absolute;bottom:72px;right:0;width:min(392px,calc(100vw - 32px));height:min(620px,calc(var(--sc-vh,100dvh) - 112px));display:flex;flex-direction:column;
-background:var(--sc-bg);border:1px solid var(--sc-line);border-radius:26px;overflow:hidden;box-shadow:0 22px 56px rgba(0,7,65,.4);
-animation:sc-in .18s ease-out}
+.sc-dark{--sc-bg:#0C1820;--sc-surface:#13232D;--sc-text:#E6F0F3;--sc-muted:#8FA8B3;--sc-line:#26404D;--sc-bot:#1B3340;
+--sc-user:#2A8FB0;--sc-on-user:#031219;--sc-accent:#F26B3A;--sc-on-accent:#1A0A04;--sc-sea:#6CC3DC}
+@media (prefers-color-scheme:dark){.sc-auto{--sc-bg:#0C1820;--sc-surface:#13232D;--sc-text:#E6F0F3;--sc-muted:#8FA8B3;--sc-line:#26404D;--sc-bot:#1B3340;
+--sc-user:#2A8FB0;--sc-on-user:#031219;--sc-accent:#F26B3A;--sc-on-accent:#1A0A04;--sc-sea:#6CC3DC}}
+.sc-launch{display:flex;align-items:center;gap:10px;height:52px;padding:0 20px 0 16px;border:0;border-radius:999px;cursor:pointer;
+background:var(--sc-accent);color:var(--sc-on-accent);font:600 15px/1 inherit;font-family:inherit;box-shadow:0 6px 20px rgba(8,25,35,.35)}
+.sc-launch:hover{filter:brightness(1.06)}
+.sc-launch svg{flex:none}
+.sc-panel{position:absolute;bottom:64px;right:0;width:min(392px,calc(100vw - 32px));height:min(620px,calc(100dvh - 104px));display:flex;flex-direction:column;
+background:var(--sc-bg);border:1px solid var(--sc-line);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(8,25,35,.35);
+animation:sc-in .16s ease-out}
 .sc-root[dir=rtl] .sc-panel{right:auto;left:0}
-@keyframes sc-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-.sc-head{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;background:linear-gradient(135deg,#062A78,#000741);color:#fff}
-.sc-av{position:relative;flex:none;width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center}
-.sc-av img{width:36px;height:36px;object-fit:contain;display:block}
-.sc-av::after{content:"";position:absolute;right:0;bottom:1px;width:11px;height:11px;border-radius:50%;background:#22c55e;border:2px solid #062A78}
-.sc-ttl{flex:1;min-width:0;display:grid;line-height:1.2}
-.sc-ttl h2{margin:0;font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc-ttl small{font-size:12px;color:#b8c9ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc-head select{font:inherit;font-size:13px;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 8px;max-width:130px}
-.sc-head select option{color:#000741}
-.sc-icon{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
-.sc-icon:hover{background:rgba(255,255,255,.24)}
+@keyframes sc-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sc-head{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--sc-surface);border-bottom:1px solid var(--sc-line)}
+.sc-head h2{margin:0;font-size:16px;font-weight:650;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-head select{font:inherit;font-size:13px;color:var(--sc-text);background:var(--sc-bg);border:1px solid var(--sc-line);border-radius:8px;padding:5px 8px;max-width:130px}
+.sc-icon{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--sc-muted);cursor:pointer}
+.sc-icon:hover{background:var(--sc-bot);color:var(--sc-text)}
 .sc-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
-.sc-msg{max-width:86%;padding:9px 12px;border-radius:16px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.sc-line{display:flex;align-items:flex-end;gap:8px;align-self:flex-start;max-width:94%}
-.sc-line .sc-msg{max-width:none}
-.sc-mini{flex:none;width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid var(--sc-line);display:grid;place-items:center}
-.sc-mini img{width:22px;height:22px;object-fit:contain;display:block}
+.sc-msg{max-width:86%;padding:9px 12px;border-radius:12px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .sc-bot{align-self:flex-start;background:var(--sc-bot);border-end-start-radius:4px}
 .sc-user{align-self:flex-end;background:var(--sc-user);color:var(--sc-on-user);border-end-end-radius:4px}
-.sc-err{background:transparent;border:1px solid var(--sc-warn);color:var(--sc-text)}
+.sc-err{align-self:flex-start;background:transparent;border:1px solid var(--sc-accent);color:var(--sc-text)}
 .sc-msg a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .sc-code{display:inline-block;margin:0 1px;padding:0 6px;border:1px dashed var(--sc-sea);border-radius:6px;background:transparent;color:inherit;
-font:inherit;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}
+font:inherit;font-weight:650;font-variant-numeric:tabular-nums;cursor:pointer}
 .sc-code:hover{background:var(--sc-surface)}
 .sc-dots{display:inline-flex;gap:4px;align-items:center;height:20px}
 .sc-dots i{width:6px;height:6px;border-radius:50%;background:var(--sc-muted);animation:sc-b 1s infinite ease-in-out}
 .sc-dots i:nth-child(2){animation-delay:.15s}.sc-dots i:nth-child(3){animation-delay:.3s}
 @keyframes sc-b{0%,80%,100%{opacity:.3}40%{opacity:1}}
 .sc-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
-.sc-chip{border:1px solid var(--sc-line);background:var(--sc-surface);color:var(--sc-text);border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer}
+.sc-chip{border:1px solid var(--sc-line);background:var(--sc-surface);color:var(--sc-text);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
 .sc-chip:hover{border-color:var(--sc-sea)}
 .sc-foot{padding:10px 12px 12px;background:var(--sc-surface);border-top:1px solid var(--sc-line);display:flex;flex-direction:column;gap:8px}
 .sc-geo{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--sc-muted)}
-.sc-geo button{border:0;background:none;color:var(--sc-sea);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}
+.sc-geo button{border:0;background:none;color:var(--sc-sea);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}
 .sc-row{display:flex;gap:8px}
-.sc-row input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--sc-line);border-radius:22px;background:var(--sc-bg);color:var(--sc-text);font:inherit;font-size:16px}
+.sc-row input{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid var(--sc-line);border-radius:10px;background:var(--sc-bg);color:var(--sc-text);font:inherit;font-size:15px}
 .sc-row input::placeholder{color:var(--sc-muted)}
-.sc-send{height:44px;padding:0 18px;border:0;border-radius:22px;background:linear-gradient(135deg,#EEDD55,#E9AD17);color:#000741;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer}
+.sc-send{height:42px;padding:0 16px;border:0;border-radius:10px;background:var(--sc-user);color:var(--sc-on-user);font:inherit;font-size:14.5px;font-weight:650;cursor:pointer}
 .sc-send:disabled{opacity:.45;cursor:default}
-.sc-root :focus-visible{outline:2px solid var(--sc-sea);outline-offset:2px}
+.sc-root :focus-visible{outline:2px solid var(--sc-accent);outline-offset:2px}
 .sc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:480px){.sc-launch .sc-label{display:none}.sc-launch{padding:0 5px;height:62px}.sc-bub{width:50px;height:50px}.sc-bub img{width:42px;height:42px}
-.sc-panel{bottom:76px;width:calc(100vw - 24px);height:min(620px,calc(var(--sc-vh,100dvh) - 104px))}.sc-root{right:max(12px,env(safe-area-inset-right))}.sc-root[dir=rtl]{left:max(12px,env(safe-area-inset-left))}}
-@media (prefers-reduced-motion:reduce){.sc-panel,.sc-bub{animation:none}.sc-dots i{animation:none;opacity:.7}}
+@media (max-width:480px){.sc-launch .sc-label{display:none}.sc-launch{padding:0 16px}.sc-panel{bottom:64px;height:min(620px,calc(100dvh - 88px))}}
+@media (prefers-reduced-motion:reduce){.sc-panel{animation:none}.sc-dots i{animation:none;opacity:.7}}
 `;
 
 function sessionId() {
@@ -302,8 +284,7 @@ export default function ChatWidget({
         <section className="sc-panel" role="dialog" aria-label={t.title}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
           <header className="sc-head">
-            <span className="sc-av" aria-hidden="true"><img src="/echo.png" alt="" /></span>
-            <div className="sc-ttl"><h2>{t.title}</h2><small>{t.sub}</small></div>
+            <h2>{t.title}</h2>
             {allowRoleSwitch && (
               <select aria-label={t.roleLabel} value={role} onChange={(e) => setRole(e.target.value)}>
                 {ROLES.map((r) => <option key={r} value={r}>{t.roles[r]}</option>)}
@@ -315,25 +296,15 @@ export default function ChatWidget({
           </header>
 
           <div className="sc-log" ref={logRef} aria-live="polite">
-            {thread.map((m) => (m.from === "user" ? (
-              <div key={m.id} dir="auto" className="sc-msg sc-user">
+            {thread.map((m) => (
+              <div key={m.id} dir="auto" className={`sc-msg ${m.from === "user" ? "sc-user" : m.error ? "sc-bot sc-err" : "sc-bot"}`}>
                 <Rich text={m.text} onCode={(c) => send(t.status(c))} />
               </div>
-            ) : (
-              <div key={m.id} className="sc-line">
-                <span className="sc-mini" aria-hidden="true"><img src="/echo.png" alt="" /></span>
-                <div dir="auto" className={`sc-msg ${m.error ? "sc-bot sc-err" : "sc-bot"}`}>
-                  <Rich text={m.text} onCode={(c) => send(t.status(c))} />
-                </div>
-              </div>
-            )))}
+            ))}
             {busy && (
-              <div className="sc-line" role="status">
-                <span className="sc-mini" aria-hidden="true"><img src="/echo.png" alt="" /></span>
-                <div className="sc-msg sc-bot">
-                  <span className="sc-dots" aria-hidden="true"><i /><i /><i /></span>
-                  <span className="sc-sr">…</span>
-                </div>
+              <div className="sc-msg sc-bot" role="status">
+                <span className="sc-dots" aria-hidden="true"><i /><i /><i /></span>
+                <span className="sc-sr">…</span>
               </div>
             )}
           </div>
@@ -371,7 +342,9 @@ export default function ChatWidget({
 
       <button type="button" className="sc-launch" aria-expanded={open} aria-label={open ? t.close : t.open}
         onClick={() => setOpen((o) => !o)}>
-        <span className="sc-bub" aria-hidden="true"><img src="/echo.png" alt="" /></span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+        </svg>
         <span className="sc-label">{t.title}</span>
       </button>
     </div>
