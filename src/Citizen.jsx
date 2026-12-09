@@ -9,6 +9,10 @@ import { MessageCircle, LocateFixed, Send, CheckCircle2, Home, PlusCircle, ListC
 const TYPES = ['waste', 'road', 'light', 'water', 'coast', 'other']
 const WA = 'https://wa.me/212600000000?text=Bonjour%20SignalCit%C3%A9%20Nord' // replace with the real WhatsApp number
 
+const N8N_CHAT_URL =
+  import.meta.env.VITE_N8N_CHAT_URL ||
+  'http://localhost:5678/webhook/1a939fef-1a34-47f2-9afd-f106709be2f7/chat'
+
 export function CitizenShell() {
   const { mine, lang } = useApp()
   return (
@@ -17,7 +21,7 @@ export function CitizenShell() {
         ['grpCit', [['/app', Home, 'cHome', 0, true], ['/app/report', PlusCircle, 'reportTitle'], ['/app/mine', ListChecks, 'cMine', mine.length], ['/app/map', Map, 'map']]],
         ['grpSupport', [['/app/help', LifeBuoy, 'cHelp']]]
       ]} />
-      <ChatWidget apiUrl={import.meta.env.VITE_API_URL} role="citizen" lang={lang} />
+      <ChatWidget apiUrl={import.meta.env.VITE_API_URL} webhookUrl={N8N_CHAT_URL} role="citizen" lang={lang} />
     </>
   )
 }
